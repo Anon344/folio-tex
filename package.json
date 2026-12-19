@@ -1,6 +1,6 @@
 {
   "name": "folio-tex",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Agent-native, high-speed local LaTeX studio with real-time PDF preview, SyncTeX, native LaTeX spellcheck, academic writing skills, and AI subscription bridges.",
   "type": "module",
   "license": "MIT",
@@ -36,6 +36,9 @@
     "dist/",
     "server/",
     "skills/",
+    "install.sh",
+    "llms.txt",
+    "AGENTS.md",
     "LICENSE",
     "README.md",
     "CHANGELOG.md"
@@ -44,9 +47,11 @@
     "dev:client": "vite",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
+    "prepare": "node -e \"import('node:fs').then(fs => { if (!fs.existsSync('dist/index.html')) import('node:child_process').then(cp => cp.execSync('npm run build', { stdio: 'inherit' })); })\"",
     "start": "node bin/folio.js",
+    "doctor": "node bin/folio.js --doctor",
     "dev": "vite build && node bin/folio.js",
-    "check": "npm run typecheck && npm run build && node --check server/index.js server/compiler.js server/synctex.js server/agent.js server/skills.js server/spellcheck.js bin/folio.js",
+    "check": "npm run typecheck && npm run build && node --check server/index.js server/compiler.js server/synctex.js server/agent.js server/skills.js server/spellcheck.js server/archive.js bin/folio.js",
     "prepublishOnly": "npm run check"
   },
   "dependencies": {

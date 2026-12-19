@@ -14,6 +14,7 @@ import { forwardSearch, inverseSearch } from './synctex.js';
 import { TEMPLATES } from './templates.js';
 import { listSkills, saveWorkspaceSkill } from './skills.js';
 import { checkLatexSpelling, addWordToWorkspaceDictionary } from './spellcheck.js';
+import { extractProjectArchive, isArchiveFilename } from './archive.js';
 import {
   detectProviders,
   loadAgentConfig,
@@ -527,23 +528,99 @@ export function startServer(options = {}) {
     }
   });
 
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
   app.post('/api/file/upload', upload.array('files', 20), (req, res) => {
     try {
       const targetFolder = String(req.body?.folder || '').trim();
+      const extractArchives = req.body?.extractArchives !== 'false';
       const uploadedPaths = [];
+      let extractedCount = 0;
+
       for (const file of req.files || []) {
-        const rel = targetFolder ? `${targetFolder}/${file.originalname}` : file.originalname;
-        const abs = safeResolve(workspaceDir, rel);
-        fs.mkdirSync(path.dirname(abs), { recursive: true });
-        recentlySavedByApp.set(abs, Date.now());
-        fs.writeFileSync(abs, file.buffer);
-        uploadedPaths.push(rel);
+        if (extractArchives && isArchiveFilename(file.originalname)) {
+          const destDir = targetFolder ? safeResolve(workspaceDir, targetFolder) : workspaceDir;
+          const extracted = extractProjectArchive(file.buffer, file.originalname, destDir);
+          extractedCount += extracted.length;
+          for (const rel of extracted) {
+            const p = targetFolder ? `${targetFolder}/${rel}` : rel;
+            uploadedPaths.push(p);
+            recentlySavedByApp.set(path.resolve(workspaceDir, p), Date.now());
+          }
+        } else {
+          const rel = targetFolder ? `${targetFolder}/${file.originalname}` : file.originalname;
+          const abs = safeResolve(workspaceDir, rel);
+          fs.mkdirSync(path.dirname(abs), { recursive: true });
+          recentlySavedByApp.set(abs, Date.now());
+          fs.writeFileSync(abs, file.buffer);
+          uploadedPaths.push(rel);
+        }
       }
+
+      if (extractedCount > 0) {
+        const picked = pickMainTexFile(workspaceDir);
+        if (picked) mainFile = picked;
+        compiler.resetCache();
+        triggerCompile({ overrideMainFile: mainFile, force: true });
+      }
+
       const files = buildFileTree(workspaceDir);
-      broadcast({ type: 'files:changed', files, bibKeys: collectBibKeys(workspaceDir) });
-      res.json({ ok: true, uploaded: uploadedPaths, files });
+      const bibKeys = collectBibKeys(workspaceDir);
+      broadcast({ type: 'files:changed', files, bibKeys });
+      res.json({ ok: true, uploaded: uploadedPaths, extractedCount, files, mainFile });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/project/import-archive', upload.single('archive'), (req, res) => {
+    try {
+      const file = req.file;
+      if (!file) return res.status(400).json({ error: 'No archive file provided.' });
+      if (!isArchiveFilename(file.originalname)) {
+        return res.status(400).json({ error: 'Supported formats: .zip, .tar, .tar.gz, .tgz' });
+      }
+
+      const mode = String(req.body?.mode || 'new-folder'); // 'new-folder' | 'current'
+      let targetDir = workspaceDir;
+
+      if (mode === 'new-folder') {
+        const rawStem = file.originalname.replace(/\.(tar\.gz|tgz|tar|zip)$/i, '');
+        const safeName =
+          rawStem.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'imported-project';
+        const baseParent = path.join(ROOT_DIR, 'projects');
+        fs.mkdirSync(baseParent, { recursive: true });
+        let candidate = path.join(baseParent, safeName);
+        if (fs.existsSync(candidate)) {
+          candidate = path.join(baseParent, `${safeName}-${Date.now().toString().slice(-4)}`);
+        }
+        targetDir = candidate;
+      }
+
+      const extracted = extractProjectArchive(file.buffer, file.originalname, targetDir);
+
+      if (mode === 'new-folder') {
+        workspaceDir = targetDir;
+        startWatcher(workspaceDir);
+      }
+
+      mainFile = pickMainTexFile(workspaceDir) || mainFile || 'main.tex';
+      lastCompileResult = null;
+      compiler.resetCache();
+
+      const files = buildFileTree(workspaceDir);
+      const bibKeys = collectBibKeys(workspaceDir);
+      broadcast({ type: 'workspace:changed', workspaceDir, files, bibKeys, mainFile });
+      triggerCompile({ overrideMainFile: mainFile, force: true });
+
+      res.json({
+        ok: true,
+        workspaceDir,
+        extractedCount: extracted.length,
+        files,
+        bibKeys,
+        mainFile,
+      });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }

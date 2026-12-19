@@ -8,6 +8,7 @@ import {
   FilePlus,
   FolderPlus,
   Upload,
+  Archive,
   Trash2,
   Star,
   Pencil,
@@ -29,6 +30,7 @@ interface FileTreeProps {
   onRenameEntry: (oldPath: string, newPath: string) => Promise<void>;
   onDeleteEntry: (path: string) => Promise<void>;
   onUploadFiles: (files: FileList, folder?: string) => Promise<void>;
+  onOpenImportArchive: () => void;
   onJumpToLine: (line: number) => void;
 }
 
@@ -58,6 +60,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
   onRenameEntry,
   onDeleteEntry,
   onUploadFiles,
+  onOpenImportArchive,
   onJumpToLine,
 }) => {
   const [tab, setTab] = useState<'files' | 'outline'>('files');
@@ -276,10 +279,17 @@ export const FileTree: React.FC<FileTreeProps> = ({
             </button>
             <button
               className="icon-btn"
-              title="Upload Files / Images"
+              title="Upload Files / Images (or Drop .zip/.tar.gz)"
               onClick={() => uploadInputRef.current?.click()}
             >
               <Upload size={15} />
+            </button>
+            <button
+              className="icon-btn"
+              title="Import Project Archive (.zip, .tar, .tar.gz, .tgz)"
+              onClick={onOpenImportArchive}
+            >
+              <Archive size={15} />
             </button>
             <input
               ref={uploadInputRef}
@@ -315,7 +325,7 @@ export const FileTree: React.FC<FileTreeProps> = ({
             {files.length === 0 && <div className="tree-empty">Folder is empty</div>}
           </div>
 
-          <div className="sidebar-drop-hint">Drop images, .tex, or .bib files here</div>
+          <div className="sidebar-drop-hint">Drop .tex, .bib, images, or .zip / .tar.gz</div>
         </>
       ) : (
         <div className="tree-scroll outline-list">

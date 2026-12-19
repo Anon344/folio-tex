@@ -16,6 +16,8 @@ import {
   Wand2,
   Zap,
   SpellCheck,
+  Archive,
+  Upload,
 } from 'lucide-react';
 import { AiConfig, AiProvider, TemplateInfo, WritingSkill } from '../types';
 
@@ -647,6 +649,157 @@ export const SkillsModal: React.FC<SkillsModalProps> = ({
   );
 };
 
+/* ================= IMPORT ARCHIVE MODAL (.zip / .tar / .tar.gz) ================= */
+
+interface ImportArchiveModalProps {
+  open: boolean;
+  onClose: () => void;
+  onImport: (file: File, mode: 'new-folder' | 'current') => Promise<void>;
+}
+
+export const ImportArchiveModal: React.FC<ImportArchiveModalProps> = ({
+  open,
+  onClose,
+  onImport,
+}) => {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<'new-folder' | 'current'>('new-folder');
+  const [dragOver, setDragOver] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setSelectedFile(null);
+      setError(null);
+      setImporting(false);
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const pickFile = (file: File | undefined | null) => {
+    if (!file) return;
+    if (!/\.(zip|tar|tar\.gz|tgz)$/i.test(file.name)) {
+      setError('Please choose a .zip, .tar, .tar.gz, or .tgz Overleaf/LaTeX archive.');
+      return;
+    }
+    setError(null);
+    setSelectedFile(file);
+  };
+
+  const handleSubmit = async () => {
+    if (!selectedFile) return;
+    setImporting(true);
+    setError(null);
+    try {
+      await onImport(selectedFile, mode);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Archive import failed');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <div className="modal-title-row">
+            <Archive size={17} />
+            <h3>Import LaTeX Archive (.zip / .tar / .tar.gz)</h3>
+          </div>
+          <button className="icon-btn" onClick={onClose}>
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="modal-body">
+          <label
+            className={`archive-dropzone ${dragOver ? 'over' : ''} ${selectedFile ? 'has-file' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              pickFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            <input
+              type="file"
+              accept=".zip,.tar,.gz,.tgz,.tar.gz"
+              style={{ display: 'none' }}
+              onChange={(e) => pickFile(e.target.files?.[0])}
+            />
+            <Upload size={22} className="muted-icon" />
+            {selectedFile ? (
+              <div className="archive-picked">
+                <strong>{selectedFile.name}</strong>
+                <span>{(selectedFile.size / 1024).toFixed(1)} KB · Click to replace</span>
+              </div>
+            ) : (
+              <div className="archive-picked">
+                <strong>Drop an Overleaf .zip or .tar.gz archive here</strong>
+                <span>or click to browse · automatically unwraps single root folder</span>
+              </div>
+            )}
+          </label>
+
+          <div className="archive-mode-row">
+            <label className={`archive-mode-opt ${mode === 'new-folder' ? 'selected' : ''}`}>
+              <input
+                type="radio"
+                name="archive-mode"
+                checked={mode === 'new-folder'}
+                onChange={() => setMode('new-folder')}
+              />
+              <div>
+                <strong>New Project Folder (Recommended)</strong>
+                <span>Extracts cleanly into a new local project and switches to it.</span>
+              </div>
+            </label>
+
+            <label className={`archive-mode-opt ${mode === 'current' ? 'selected' : ''}`}>
+              <input
+                type="radio"
+                name="archive-mode"
+                checked={mode === 'current'}
+                onChange={() => setMode('current')}
+              />
+              <div>
+                <strong>Extract into Current Workspace</strong>
+                <span>Merges archive files directly into the open folder.</span>
+              </div>
+            </label>
+          </div>
+
+          {error && <div className="modal-error">{error}</div>}
+        </div>
+
+        <div className="modal-footer">
+          <span className="modal-footnote">Zip-Slip protected · Skips __MACOSX & .DS_Store</span>
+          <div className="modal-footer-btns">
+            <button className="btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              className="btn-primary"
+              disabled={!selectedFile || importing}
+              onClick={handleSubmit}
+            >
+              <Check size={14} /> {importing ? 'Importing…' : 'Import & Compile'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 /* ================= COMMAND PALETTE (Cmd+K) ================= */
 
 interface CommandPaletteProps {
@@ -655,6 +808,7 @@ interface CommandPaletteProps {
   onRunAiPrompt: (prompt: string) => void;
   onOpenTemplates: () => void;
   onOpenFolder: () => void;
+  onOpenImportArchive: () => void;
   onOpenAiSettings: () => void;
   onOpenSkills: () => void;
   onToggleFastDraft: () => void;
@@ -669,6 +823,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onRunAiPrompt,
   onOpenTemplates,
   onOpenFolder,
+  onOpenImportArchive,
   onOpenAiSettings,
   onOpenSkills,
   onToggleFastDraft,
@@ -742,6 +897,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         run: onOpenTemplates,
       },
       {
+        id: 'import-archive',
+        icon: <Archive size={14} />,
+        label: 'Import Overleaf / LaTeX Project Archive (.zip / .tar.gz)…',
+        run: onOpenImportArchive,
+      },
+      {
         id: 'folder',
         icon: <Folder size={14} />,
         label: 'Open Local Project Folder…',
@@ -757,6 +918,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onOpenSkills,
       onOpenAiSettings,
       onOpenTemplates,
+      onOpenImportArchive,
       onOpenFolder,
     ]
   );

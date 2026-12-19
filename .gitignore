@@ -2,6 +2,7 @@ node_modules/
 dist/
 .build-cache/
 workspace/
+projects/
 .folio/
 .DS_Store
 *.log

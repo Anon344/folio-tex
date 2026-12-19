@@ -47,6 +47,7 @@ import {
   AiSettingsModal,
   CommandPalette,
   FolderModal,
+  ImportArchiveModal,
   SkillsModal,
   TemplateModal,
 } from './components/Modals';
@@ -110,6 +111,7 @@ export const App: React.FC = () => {
 
   // Modals
   const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [aiSettingsOpen, setAiSettingsOpen] = useState(false);
   const [skillsModalOpen, setSkillsModalOpen] = useState(false);
@@ -171,6 +173,7 @@ export const App: React.FC = () => {
       if (e.key === 'Escape') {
         setPaletteOpen(false);
         setFolderModalOpen(false);
+        setImportModalOpen(false);
         setTemplateModalOpen(false);
         setAiSettingsOpen(false);
         setSkillsModalOpen(false);
@@ -809,10 +812,32 @@ export const App: React.FC = () => {
     const data = await res.json();
     if (res.ok) {
       setFiles(data.files || []);
-      showToast(`Uploaded ${data.uploaded?.length || 0} file(s)`);
+      if (data.mainFile) setMainFile(data.mainFile);
+      if (data.extractedCount > 0) {
+        showToast(`Extracted ${data.extractedCount} file(s) from archive — compiling…`);
+        if (data.mainFile) await openFile(data.mainFile);
+      } else {
+        showToast(`Uploaded ${data.uploaded?.length || 0} file(s)`);
+      }
     } else {
       showToast(data.error || 'Upload failed');
     }
+  };
+
+  const handleImportArchive = async (file: File, mode: 'new-folder' | 'current') => {
+    const form = new FormData();
+    form.append('archive', file);
+    form.append('mode', mode);
+    const res = await fetch('/api/project/import-archive', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Archive import failed');
+    setWorkspaceDir(data.workspaceDir);
+    setFiles(data.files || []);
+    setBibKeys(data.bibKeys || []);
+    setMainFile(data.mainFile || null);
+    const next = data.mainFile || firstSelectableFile(data.files || []);
+    if (next) await openFile(next);
+    showToast(`Imported ${data.extractedCount} file(s) from ${file.name}`);
   };
 
   const handleOpenFolder = async (dir: string, createIfMissing = false) => {
@@ -1057,6 +1082,7 @@ export const App: React.FC = () => {
                 onRenameEntry={handleRenameEntry}
                 onDeleteEntry={handleDeleteEntry}
                 onUploadFiles={handleUploadFiles}
+                onOpenImportArchive={() => setImportModalOpen(true)}
                 onJumpToLine={(line) => setJumpTarget({ line, nonce: Date.now() })}
               />
             </div>
@@ -1411,6 +1437,12 @@ export const App: React.FC = () => {
         onSelectFolder={handleOpenFolder}
       />
 
+      <ImportArchiveModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImport={handleImportArchive}
+      />
+
       <TemplateModal
         open={templateModalOpen}
         templates={templates}
@@ -1442,6 +1474,7 @@ export const App: React.FC = () => {
         onRunAiPrompt={handleTriggerAiPrompt}
         onOpenTemplates={() => setTemplateModalOpen(true)}
         onOpenFolder={() => setFolderModalOpen(true)}
+        onOpenImportArchive={() => setImportModalOpen(true)}
         onOpenAiSettings={() => setAiSettingsOpen(true)}
         onOpenSkills={() => setSkillsModalOpen(true)}
         onToggleFastDraft={() => handleToggleFastDraft(!fastDraft)}

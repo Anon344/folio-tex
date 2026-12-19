@@ -1,0 +1,62 @@
+# Folio (`folio-tex`) — Machine-Readable Agent Index
+
+> Agent-native, local-first LaTeX studio with real-time PDF preview, SyncTeX, LaTeX-aware spellcheck, academic writing skills, and AI subscription bridges.
+> Repository: https://github.com/Anon344/folio-tex
+> License: MIT
+
+## Non-Interactive Install & Start (For Coding Agents)
+
+```bash
+# Option A: One-line idempotent installer (installs into ~/.folio-tex, links `folio` CLI)
+curl -fsSL https://raw.githubusercontent.com/Anon344/folio-tex/main/install.sh | bash
+
+# Option B: Direct clone & run
+git clone https://github.com/Anon344/folio-tex.git && cd folio-tex && npm ci && npm run build
+node bin/folio.js --dir /path/to/latex-project --port 3456
+
+# Option C: Zero-clone via npx
+npx -y github:Anon344/folio-tex --dir /path/to/latex-project --port 3456
+```
+
+## Diagnostics Check (JSON)
+
+```bash
+folio --doctor --json
+```
+
+Returns JSON with Node.js version, detected LaTeX engines (`tectonic`, `pdflatex`, `xelatex`, `lualatex`), built frontend status, dictionary availability, and detected AI providers (`antigravity`, `claude-cli`, `codex-cli`, `gemini-cli`, `ollama`).
+
+## Working with a Running Folio Instance (`http://127.0.0.1:3456`)
+
+Folio watches the active workspace directory with `chokidar`. Any external edit to `.tex`, `.bib`, `.sty`, `.cls`, or image files on disk automatically syncs to the open browser editor and triggers live PDF recompilation.
+
+### Key Endpoints
+- `GET  /api/state` — Workspace path, file tree, BibTeX keys, main `.tex` file, compiler status
+- `GET  /api/agent/context` — Files, BibTeX keys, diagnostics, and active writing skills
+- `GET  /api/file?path=main.tex` — Read file content and word count
+- `PUT  /api/file` — Write `{ path, content, compile: true }`
+- `POST /api/compile` — Trigger `{ mainFile?, engine?, fastDraft?: boolean, force?: boolean }`
+- `GET  /api/pdf` — Download latest compiled PDF
+- `GET  /api/synctex/forward?file=main.tex&line=42` — Source line -> PDF coordinates
+- `GET  /api/synctex/inverse?page=1&x=120&y=240` — PDF coordinates -> source file & line
+- `POST /api/spellcheck` — Check LaTeX prose `{ content }`
+- `GET  /api/skills` — List all built-in (`skills/*.md`) and custom (`<workspace>/.folio/skills/*.md`) writing skills
+- `POST /api/agent/stream` — Stream NDJSON `{ type: "delta", text }` AI completions
+
+## Patch Format (Rendered as Interactive Diff Cards in UI)
+
+````markdown
+```latex-patch
+<<<<<<< SEARCH
+exact verbatim original lines
+=======
+replacement lines
+>>>>>>> REPLACE
+```
+````
+
+## Docs
+- README: https://raw.githubusercontent.com/Anon344/folio-tex/main/README.md
+- Agent Instructions: https://raw.githubusercontent.com/Anon344/folio-tex/main/AGENTS.md
+- Built-in Skills: https://github.com/Anon344/folio-tex/tree/main/skills
+- Security Policy: https://raw.githubusercontent.com/Anon344/folio-tex/main/SECURITY.md

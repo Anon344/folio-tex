@@ -30,7 +30,8 @@ Cloud LaTeX editors introduce upload latency, compile timeouts, subscription pay
 
 ## Features
 
-### Real-Time Compilation & Performance
+### Real-Time Compilation, Overleaf Archive Import & Performance
+- **Overleaf `.zip` / `.tar` / `.tar.gz` / `.tgz` Project Import:** Upload or drag-and-drop any exported Overleaf archive directly into Folio—automatically unwraps single root folders, strips `__MACOSX` / `.DS_Store` junk, enforces Zip-Slip path safety, detects the main `.tex` file, and compiles immediately.
 - **Multi-Engine Support:** Auto-detects `tectonic` (recommended—auto-fetches missing TeX packages on demand), `pdflatex`, `xelatex`, and `lualatex`.
 - **Fast Draft vs. Full Mode:** Switch between 1-pass **Fast Draft** (`-C -r 0`) for rapid prose editing and **Full** builds with complete BibTeX and cross-reference resolution.
 - **Smart `filecontents*` Pass Capping:** Prevents Tectonic from looping 6 passes when embedded `\begin{filecontents*}{...bib}` blocks touch the bibliography on every pass.
@@ -71,36 +72,49 @@ Measured on a 7-page two-column `IEEEtran` conference paper (`3,587` words, 3 ta
 
 ## Quick Start
 
-### Prerequisites
+### Option 1: One-Line Installer (Humans & Agents — Recommended)
 
-1. **Node.js 20+**
-2. A local LaTeX engine — **Tectonic** is strongly recommended:
+Installs `tectonic` (via Homebrew on macOS if missing), clones Folio into `~/.folio-tex`, builds the production bundle, and links the `folio` CLI:
 
 ```bash
-# macOS (Homebrew)
-brew install tectonic
-
-# Linux (Cargo / package manager)
-cargo install tectonic
+curl -fsSL https://raw.githubusercontent.com/Anon344/folio-tex/main/install.sh | bash
+folio --open
 ```
 
-*(Standard TeX Live / MacTeX engines `pdflatex`, `xelatex`, and `lualatex` are also auto-detected if present on `PATH` or `/Library/TeX/texbin`.)*
+### Option 2: Zero-Clone via `npx`
 
-### Installation
+```bash
+npx -y github:Anon344/folio-tex --open
+```
+
+### Option 3: Manual Clone
+
+Requires **Node.js 20+** and a local LaTeX engine (`brew install tectonic` on macOS, or `pdflatex` / `xelatex` / `lualatex`):
 
 ```bash
 git clone https://github.com/Anon344/folio-tex.git
 cd folio-tex
-npm install
+npm ci
 npm run build
 npm start
 ```
 
 Open **http://localhost:3456** in your browser.
 
-### CLI Usage
+### For AI Agents (`llms.txt` & `AGENTS.md`)
 
-Link globally (`npm link`) or invoke directly with `node bin/folio.js`:
+Folio ships with machine-readable agent setup files ([`llms.txt`](./llms.txt) and [`AGENTS.md`](./AGENTS.md)) and JSON diagnostics so any coding agent (Antigravity, Claude Code, Codex, Cursor) can install, verify, and operate Folio autonomously:
+
+```bash
+# Install non-interactively and verify compiler + AI providers as JSON
+curl -fsSL https://raw.githubusercontent.com/Anon344/folio-tex/main/install.sh | bash
+folio --doctor --json
+
+# Launch headless against a project folder
+folio --dir /path/to/paper --port 3456
+```
+
+### CLI Usage
 
 ```bash
 # Start with default workspace at http://localhost:3456
@@ -112,9 +126,9 @@ folio ~/Documents/my-paper --open
 # Custom directory and port
 folio --dir ~/Documents/dissertation --port 4000
 
-# Show CLI options and version
-folio --help
-folio --version
+# Verify Node.js, LaTeX engines, dictionary, and detected AI subscriptions
+folio --doctor
+folio --doctor --json
 ```
 
 ---
@@ -255,6 +269,7 @@ External tools, scripts, and agents can interact with a running Folio instance o
 | :--- | :--- |
 | `GET /api/state` | Workspace path, file tree, BibTeX keys, compiler engine, and latest build status |
 | `GET /api/agent/context` | Compact JSON snapshot of workspace files, citations, diagnostics, and active skills |
+| `POST /api/project/import-archive` | Upload & safely extract `.zip`, `.tar`, `.tar.gz`, or `.tgz` project archive |
 | `POST /api/compile` | Trigger a `fastDraft` or full rebuild |
 | `GET /api/pdf` | Latest compiled PDF (`Cache-Control: no-store`) |
 | `GET /api/synctex/forward` | Source `(file, line)` → PDF `(page, x, y, width, height)` |

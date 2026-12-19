@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1] - 2026-12-19
+
+### Added
+- **Overleaf-Compatible Archive Upload (`.zip`, `.tar`, `.tar.gz`, `.tgz`):** Import full multi-file LaTeX projects via the new Archive button, `Cmd+K` Command Palette, or drag-and-drop onto the sidebar—with Zip-Slip path protection, automatic `__MACOSX`/`.DS_Store` stripping, and single root folder unwrapping.
+- **Zero-Friction Human & Agent Setup:** One-line idempotent installer (`install.sh`), `npx -y github:Anon344/folio-tex` auto-build support, `folio --doctor [--json]` diagnostics CLI, plus machine-readable `llms.txt` and `AGENTS.md`.
+
 ## [0.1.0] - 2026-12-19
 
 ### Added
