@@ -4,6 +4,15 @@
   "description": "Agent-native, high-speed local LaTeX studio with real-time PDF preview, SyncTeX, native LaTeX spellcheck, academic writing skills, and AI subscription bridges.",
   "type": "module",
   "license": "MIT",
+  "author": "Anon344",
+  "homepage": "https://github.com/Anon344/folio-tex#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Anon344/folio-tex.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Anon344/folio-tex/issues"
+  },
   "keywords": [
     "latex",
     "overleaf",

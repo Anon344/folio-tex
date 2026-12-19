@@ -46,7 +46,7 @@ Think Overleaf's live workflow meets a modern local-first IDE — your manuscrip
 
 ```bash
 # Install & build
-git clone <your-repo-url> folio-tex
+git clone https://github.com/Anon344/folio-tex.git
 cd folio-tex
 npm install
 npm run build
@@ -76,8 +76,8 @@ Click **AI → Switch** (or press `Cmd+K` → *Connect AI Subscription*) to choo
 
 | Category | Supported Options | API Key Needed? | How It Works |
 | :--- | :--- | :---: | :--- |
-| **UI Subscriptions** | **Antigravity**, **ChatGPT Plus/Pro Web**, **Claude.ai Web**, **Gemini Web** | No | 1-click packages active writing skills + selection + BibTeX + errors. Antigravity edits your file directly on disk (auto-recompiles live); Web UI replies paste straight into Folio's interactive Diff Card. |
-| **Subscription CLIs** | **OpenAI Codex CLI**, **Gemini CLI**, **Claude CLI** | No | Streams responses directly inside Folio using your signed-in subscription CLI. |
+| **Live Subscriptions** | **Antigravity** (`Gemini 4 Neon`, `Carbon`, `Hydrogen`, `Helium`, `Claude 5.5`), **Claude CLI**, **OpenAI Codex CLI**, **Gemini CLI** | No | Streams real AI responses directly inside Folio with an inline model switcher and 1-click Red/Green Diff Cards. |
+| **Web UI Subscriptions** | **ChatGPT Plus/Pro Web** (`GPT-6.3 Astra`, `6.2 Sol`), **Claude.ai Web** (`Claude 5.5`, `Fable 5.2`), **Gemini Web** | No | 1-click copies active writing skills + selection + BibTeX + errors; paste the reply back for instant live Diff review. |
 | **Local Private Models** | **Ollama**, **LM Studio**, vLLM | No | 100% offline inference on local hardware. |
 | **Developer APIs** | **OpenAI**, **Anthropic**, **Google Gemini**, **OpenRouter** | Optional BYOK | Keys are saved locally only in `~/.config/folio-tex/config.json` (`chmod 600`) or read from env vars. |
 
