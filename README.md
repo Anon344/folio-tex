@@ -101,8 +101,6 @@ npm start
 
 Open **http://localhost:3456** in your browser.
 
-### For AI Agents (`llms.txt` & `AGENTS.md`)
-
 ---
 
 ## Agent-Native Download & Setup
