@@ -516,7 +516,9 @@ export const App: React.FC = () => {
       if (res.ok) {
         const data = await res.json();
         setAiConfig(data.config);
-        showToast(`Model set to ${nextModel}`);
+        const label =
+          activeProvider?.models.find((m) => m.id === nextModel)?.label || nextModel;
+        showToast(`Model set to ${label}`);
       }
     },
     [aiConfig, showToast]
@@ -629,7 +631,11 @@ export const App: React.FC = () => {
         {
           id: assistantId,
           role: 'assistant',
-          provider: activeProvider?.name || 'Folio AI',
+          provider: `${activeProvider?.name || 'Folio AI'}${
+            aiConfig?.model
+              ? ` · ${activeProvider?.models.find((m) => m.id === aiConfig.model)?.label || aiConfig.model}`
+              : ''
+          }`,
           content: '',
           timestamp: Date.now(),
         },

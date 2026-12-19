@@ -26,7 +26,67 @@ function findBin(name) {
   }
 }
 
+function hasLiveAntigravity() {
+  return Boolean(process.env.ANTIGRAVITY_LS_ADDRESS && process.env.ANTIGRAVITY_CSRF_TOKEN);
+}
+
+const ANTIGRAVITY_MODELS = [
+  { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+  { id: 'gemini-4-neon-xhigh', label: 'Gemini 4 Neon (Max)' },
+  { id: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)' },
+  { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon (Low)' },
+  { id: 'gemini-4-carbon-high', label: 'Gemini 4 Carbon (High)' },
+  { id: 'gemini-4-carbon-medium', label: 'Gemini 4 Carbon (Medium)' },
+  { id: 'gemini-4-carbon-low', label: 'Gemini 4 Carbon (Low)' },
+  { id: 'gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen (High)' },
+  { id: 'gemini-4-hydrogen-xhigh', label: 'Gemini 4 Hydrogen (Max)' },
+  { id: 'gemini-helium-high', label: 'Gemini Helium (High)' },
+  { id: 'gemini-helium-medium', label: 'Gemini Helium (Medium)' },
+  { id: 'gemini-3.8-flash-tiered', label: 'Gemini 3.8 Flash' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite' },
+  { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
+  { id: 'claude-opus-5-5-medium', label: 'Claude Opus 5.5 (Medium)' },
+  { id: 'claude-sonnet-5-5-high', label: 'Claude Sonnet 5.5 (High)' },
+  { id: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' },
+];
+
+const OPENAI_MODELS = [
+  { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
+  { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+  { id: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
+  { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
+];
+
+const ANTHROPIC_API_MODELS = [
+  { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+  { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+  { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' },
+  { id: 'claude-fable-5-2', label: 'Claude Fable 5.2' },
+];
+
+const CLAUDE_CLI_MODELS = [
+  { id: 'sonnet', label: 'Claude Sonnet 5.5 (sonnet)' },
+  { id: 'opus', label: 'Claude Opus 5.5 (opus)' },
+  { id: 'haiku', label: 'Claude Haiku 5.5 (haiku)' },
+];
+
+const GEMINI_MODELS = [
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon' },
+  { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon' },
+  { id: 'gemini-helium', label: 'Gemini Helium' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+];
+
+const OPENROUTER_MODELS = [
+  { id: 'google/gemini-4-neon', label: 'Gemini 4 Neon (OpenRouter)' },
+  { id: 'google/gemini-4-carbon', label: 'Gemini 4 Carbon (OpenRouter)' },
+  { id: 'openai/gpt-6.3-astra', label: 'GPT-6.3 Astra (OpenRouter)' },
+  { id: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5 (OpenRouter)' },
+  { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5 (OpenRouter)' },
+];
+
 export async function detectProviders() {
+  const agyLive = hasLiveAntigravity();
   const claudeBin = findBin('claude');
   const codexBin = findBin('codex');
   const geminiBin = findBin('gemini');
@@ -42,96 +102,104 @@ export async function detectProviders() {
     if (res.ok) {
       const data = await res.json();
       ollamaAvailable = true;
-      ollamaModels = (data.models || []).map((m) => m.name);
+      ollamaModels = (data.models || []).map((m) => ({ id: m.name, label: m.name }));
     }
   } catch {
     // Ollama not running locally
   }
 
   return [
-    // === 1. CONSUMER UI SUBSCRIPTION BRIDGES (No API key required!) ===
+    // === 1. LIVE CONNECTED SUBSCRIPTIONS (Direct In-App Execution, Zero API Key) ===
     {
-      id: 'antigravity-bridge',
-      name: 'Antigravity (Live Workspace Sync)',
-      kind: 'ui-subscription',
+      id: 'antigravity',
+      name: agyLive ? 'Antigravity (Live Subscription)' : 'Antigravity (Workspace Bridge)',
+      kind: agyLive ? 'subscription-cli' : 'ui-subscription',
+      liveDirect: agyLive,
       available: true,
       requiresApiKey: false,
       webUrl: null,
-      defaultModel: 'Gemini 2.5 Pro',
-      models: ['Gemini 2.5 Pro', 'Gemini 2.5 Flash', 'Claude Sonnet 4', 'Claude Opus 4', 'GPT-5'],
-      setupHint:
-        'Packages your active skills, file path, selection, and compiler errors for Antigravity — Antigravity edits your local .tex file directly and Folio auto-recompiles live.',
+      defaultModel: 'gemini-4-neon-high',
+      models: ANTIGRAVITY_MODELS,
+      setupHint: agyLive
+        ? `Connected directly to your running Antigravity instance (${process.env.ANTIGRAVITY_LS_ADDRESS}). Sends live AI calls in-app using Gemini 4 Neon, Carbon, Hydrogen, Helium, and Claude 5.5.`
+        : 'Start Folio from inside Antigravity for direct live in-app calls, or use the Workspace Clipboard Bridge.',
     },
     {
-      id: 'chatgpt-web',
-      name: 'ChatGPT Plus / Pro (Web UI)',
-      kind: 'ui-subscription',
-      available: true,
+      id: 'claude-cli',
+      name: 'Claude Subscription (Claude CLI)',
+      kind: 'subscription-cli',
+      liveDirect: Boolean(claudeBin),
+      available: Boolean(claudeBin),
+      binaryPath: claudeBin,
       requiresApiKey: false,
-      webUrl: 'https://chatgpt.com/',
-      defaultModel: 'GPT-5',
-      models: ['GPT-5', 'GPT-5 Thinking', 'o3', 'GPT-4.1', 'GPT-4o'],
-      setupHint:
-        'Use your existing ChatGPT Plus/Pro web subscription with zero API cost: 1-click copies skill-packed context & opens ChatGPT; paste the reply back for instant live diff review.',
+      defaultModel: 'sonnet',
+      models: CLAUDE_CLI_MODELS,
+      setupHint: 'Streams directly inside Folio using your signed-in Claude Pro/Max subscription (`claude`).',
     },
-    {
-      id: 'claude-web',
-      name: 'Claude Pro / Max (Web UI)',
-      kind: 'ui-subscription',
-      available: true,
-      requiresApiKey: false,
-      webUrl: 'https://claude.ai/new',
-      defaultModel: 'Claude Sonnet 4',
-      models: ['Claude Opus 4', 'Claude Sonnet 4', 'Claude 3.7 Sonnet', 'Claude 3.5 Haiku'],
-      setupHint:
-        'Use your existing Claude.ai web subscription with zero API cost: 1-click sends skills + LaTeX context to Claude.ai; paste the reply back for instant live diff review.',
-    },
-    {
-      id: 'gemini-web',
-      name: 'Google AI Pro / Gemini (Web UI)',
-      kind: 'ui-subscription',
-      available: true,
-      requiresApiKey: false,
-      webUrl: 'https://gemini.google.com/app',
-      defaultModel: 'Gemini 2.5 Pro',
-      models: ['Gemini 2.5 Pro', 'Gemini 2.5 Flash', 'Deep Research'],
-      setupHint:
-        'Use your existing Gemini web subscription with zero API cost: 1-click packages skills + LaTeX context; paste the reply back for instant live diff review.',
-    },
-
-    // === 2. OAUTH SUBSCRIPTION CLIs (Automated streaming via your subscription) ===
     {
       id: 'codex-cli',
       name: 'ChatGPT Subscription (Codex CLI)',
       kind: 'subscription-cli',
+      liveDirect: Boolean(codexBin),
       available: Boolean(codexBin),
       binaryPath: codexBin,
       requiresApiKey: false,
-      defaultModel: 'gpt-5',
-      models: ['gpt-5', 'o3', 'o4-mini', 'gpt-4.1'],
+      defaultModel: 'gpt-6.3-astra',
+      models: OPENAI_MODELS,
       setupHint: 'Streams directly inside Folio using your ChatGPT Plus/Pro login (`npm i -g @openai/codex && codex login`).',
     },
     {
       id: 'gemini-cli',
       name: 'Google AI Subscription (Gemini CLI)',
       kind: 'subscription-cli',
+      liveDirect: Boolean(geminiBin),
       available: Boolean(geminiBin),
       binaryPath: geminiBin,
       requiresApiKey: false,
-      defaultModel: 'gemini-2.5-pro',
-      models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
-      setupHint: 'Streams directly inside Folio using your Google account (`npm i -g @google/gemini-cli`).',
+      defaultModel: 'gemini-4-neon',
+      models: GEMINI_MODELS,
+      setupHint: 'Streams directly inside Folio using your Google AI account (`npm i -g @google/gemini-cli`).',
+    },
+
+    // === 2. WEB UI SUBSCRIPTION BRIDGES (Copy-to-Chat + Paste-to-Diff) ===
+    {
+      id: 'chatgpt-web',
+      name: 'ChatGPT Plus / Pro (Web UI)',
+      kind: 'ui-subscription',
+      liveDirect: false,
+      available: true,
+      requiresApiKey: false,
+      webUrl: 'https://chatgpt.com/',
+      defaultModel: 'gpt-6.3-astra',
+      models: OPENAI_MODELS,
+      setupHint:
+        'Use your ChatGPT Plus/Pro web subscription with zero API cost: 1-click copies skill-packed context & opens ChatGPT; paste the reply back for instant Red/Green diff review.',
     },
     {
-      id: 'claude-cli',
-      name: 'Claude Subscription (Claude CLI)',
-      kind: 'subscription-cli',
-      available: Boolean(claudeBin),
-      binaryPath: claudeBin,
+      id: 'claude-web',
+      name: 'Claude Pro / Max (Web UI)',
+      kind: 'ui-subscription',
+      liveDirect: false,
+      available: true,
       requiresApiKey: false,
-      defaultModel: 'sonnet',
-      models: ['sonnet', 'opus', 'haiku'],
-      setupHint: 'Streams directly inside Folio using your Claude Pro/Max login (`claude`).',
+      webUrl: 'https://claude.ai/new',
+      defaultModel: 'claude-sonnet-5-5',
+      models: ANTHROPIC_API_MODELS,
+      setupHint:
+        'Use your Claude.ai web subscription with zero API cost: 1-click sends skills + LaTeX context to Claude.ai; paste the reply back for instant live diff review.',
+    },
+    {
+      id: 'gemini-web',
+      name: 'Google AI Pro / Gemini (Web UI)',
+      kind: 'ui-subscription',
+      liveDirect: false,
+      available: true,
+      requiresApiKey: false,
+      webUrl: 'https://gemini.google.com/app',
+      defaultModel: 'gemini-4-neon',
+      models: GEMINI_MODELS,
+      setupHint:
+        'Use your Gemini web subscription with zero API cost: 1-click packages skills + LaTeX context; paste the reply back for instant live diff review.',
     },
 
     // === 3. LOCAL PRIVATE MODELS ===
@@ -139,10 +207,18 @@ export async function detectProviders() {
       id: 'ollama',
       name: 'Ollama (Local Private Models)',
       kind: 'local',
+      liveDirect: ollamaAvailable,
       available: ollamaAvailable,
       requiresApiKey: false,
-      defaultModel: ollamaModels[0] || 'llama3.2',
-      models: ollamaModels.length > 0 ? ollamaModels : ['llama3.2', 'qwen2.5:14b', 'deepseek-r1:14b'],
+      defaultModel: ollamaModels[0]?.id || 'qwen3:14b',
+      models:
+        ollamaModels.length > 0
+          ? ollamaModels
+          : [
+              { id: 'qwen3:14b', label: 'Qwen 3 14B' },
+              { id: 'llama4:scout', label: 'Llama 4 Scout' },
+              { id: 'deepseek-r1:14b', label: 'DeepSeek-R1 14B' },
+            ],
       defaultBaseUrl: 'http://127.0.0.1:11434/v1',
       setupHint: '100% local private inference via Ollama (http://127.0.0.1:11434).',
     },
@@ -150,6 +226,7 @@ export async function detectProviders() {
       id: 'openai-compatible',
       name: 'LM Studio / Custom OpenAI Endpoint',
       kind: 'local',
+      liveDirect: true,
       available: true,
       requiresApiKey: false,
       defaultModel: 'local-model',
@@ -163,44 +240,48 @@ export async function detectProviders() {
       id: 'openai',
       name: 'OpenAI API (API Key)',
       kind: 'api',
+      liveDirect: true,
       available: true,
       requiresApiKey: true,
       hasEnvKey: Boolean(process.env.OPENAI_API_KEY),
-      defaultModel: 'gpt-4.1',
-      models: ['gpt-4.1', 'gpt-4.1-mini', 'o3-mini', 'gpt-4o'],
+      defaultModel: 'gpt-6.3-astra',
+      models: OPENAI_MODELS,
       setupHint: 'Direct OpenAI developer API key or OPENAI_API_KEY env var.',
     },
     {
       id: 'anthropic',
       name: 'Anthropic API (API Key)',
       kind: 'api',
+      liveDirect: true,
       available: true,
       requiresApiKey: true,
       hasEnvKey: Boolean(process.env.ANTHROPIC_API_KEY),
-      defaultModel: 'claude-sonnet-4-20250514',
-      models: ['claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-5-haiku-latest'],
+      defaultModel: 'claude-sonnet-5-5',
+      models: ANTHROPIC_API_MODELS,
       setupHint: 'Direct Anthropic developer API key or ANTHROPIC_API_KEY env var.',
     },
     {
       id: 'gemini-api',
       name: 'Google Gemini API (API Key)',
       kind: 'api',
+      liveDirect: true,
       available: true,
       requiresApiKey: true,
       hasEnvKey: Boolean(process.env.GEMINI_API_KEY),
-      defaultModel: 'gemini-2.5-pro',
-      models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
+      defaultModel: 'gemini-4-neon',
+      models: GEMINI_MODELS,
       setupHint: 'Google AI Studio API key or GEMINI_API_KEY env var.',
     },
     {
       id: 'openrouter',
       name: 'OpenRouter (API Key)',
       kind: 'api',
+      liveDirect: true,
       available: true,
       requiresApiKey: true,
       hasEnvKey: Boolean(process.env.OPENROUTER_API_KEY),
-      defaultModel: 'anthropic/claude-sonnet-4',
-      models: ['anthropic/claude-sonnet-4', 'openai/gpt-4.1', 'google/gemini-2.5-pro'],
+      defaultModel: 'google/gemini-4-neon',
+      models: OPENROUTER_MODELS,
       setupHint: 'Unified access to 200+ models via OpenRouter.',
     },
   ];
@@ -216,9 +297,33 @@ export function loadAgentConfig() {
     raw = {};
   }
 
+  // Migrate legacy id 'antigravity-bridge' -> 'antigravity'
+  if (raw.provider === 'antigravity-bridge') {
+    raw.provider = 'antigravity';
+  }
+
+  // Migrate stale model names if saved from previous session
+  if (raw.provider === 'antigravity' && raw.model && !ANTIGRAVITY_MODELS.some((m) => m.id === raw.model)) {
+    raw.model = 'gemini-4-neon-high';
+  }
+
   if (!raw.provider) {
-    // Default gracefully to Antigravity / UI subscription bridge or installed subscription CLI
-    raw.provider = 'antigravity-bridge';
+    if (hasLiveAntigravity()) {
+      raw.provider = 'antigravity';
+      raw.model = 'gemini-4-neon-high';
+    } else if (findBin('claude')) {
+      raw.provider = 'claude-cli';
+      raw.model = 'sonnet';
+    } else if (findBin('codex')) {
+      raw.provider = 'codex-cli';
+      raw.model = 'gpt-6.3-astra';
+    } else if (findBin('gemini')) {
+      raw.provider = 'gemini-cli';
+      raw.model = 'gemini-4-neon';
+    } else {
+      raw.provider = 'antigravity';
+      raw.model = 'gemini-4-neon-high';
+    }
   }
 
   return {
@@ -276,22 +381,21 @@ function resolveApiKey(cfg, provider) {
   return cfg.apiKeys?.[provider] || envMap[provider] || '';
 }
 
-export function buildSystemPrompt(activeSkills, { isDirectDiskAgent = false } = {}) {
+export function buildSystemPrompt(activeSkills, { isDirectNoTools = false } = {}) {
   const skillSections = activeSkills.length
     ? activeSkills.map((s) => `### Skill: ${s.name}\n${s.content}`).join('\n\n')
     : 'Write clear, rigorous, human-sounding academic prose.';
 
-  const patchInstructions = isDirectDiskAgent
-    ? `You can edit the local file directly on disk (Folio watches the workspace and recompiles the PDF automatically), OR reply with fenced \`latex-patch\` blocks so the user can review and apply them inside Folio:`
-    : `When proposing concrete edits to the LaTeX document, output one or more fenced \`latex-patch\` blocks using EXACT verbatim lines from the document so Folio can render an interactive diff and apply them with one click:`;
+  const toolNotice = isDirectNoTools
+    ? '\nIMPORTANT: Do NOT call any tools, read files, or modify files on disk. Everything you need is provided in this prompt. Reply directly with concise Markdown and `latex-patch` blocks so the user can review and apply them with one click inside Folio.\n'
+    : '';
 
-  return `You are an academic LaTeX co-author assisting inside Folio (a local real-time LaTeX studio).
-
+  return `You are Folio, an academic LaTeX co-author embedded inside a real-time local LaTeX studio.${toolNotice}
 ## Active Writing Skills (Follow Strictly)
 ${skillSections}
 
 ## Editing & Patch Format
-${patchInstructions}
+When proposing concrete edits to the LaTeX document, output one or more fenced \`latex-patch\` blocks using EXACT verbatim lines from the document so Folio renders an interactive diff:
 
 \`\`\`latex-patch
 <<<<<<< SEARCH
@@ -304,7 +408,7 @@ improved replacement lines
 Rules:
 1. Keep SEARCH blocks concise (just enough lines to be unique) and 100% verbatim.
 2. Never break LaTeX syntax, math environments, \`\\label{}\`, \`\\ref{}\`, or \`\\cite{}\` keys.
-3. If the user asks for a critique/review without edits, answer concisely in Markdown.`;
+3. If the user asks a pure question or critique without edits, reply concisely in Markdown without patch blocks.`;
 }
 
 export function buildUserContextPrompt({
@@ -358,10 +462,6 @@ export function buildUserContextPrompt({
   return parts.join('\n\n');
 }
 
-/**
- * Packages a complete, self-contained prompt ready to paste into ChatGPT Web, Claude.ai,
- * Gemini Web, or Antigravity so consumer UI subscriptions work seamlessly with Folio skills & diffs.
- */
 export function buildSubscriptionPackage({
   provider,
   prompt,
@@ -373,10 +473,7 @@ export function buildSubscriptionPackage({
   bibKeys,
   activeSkills = [],
 }) {
-  const isAntigravity = provider === 'antigravity-bridge';
-  const sys = buildSystemPrompt(activeSkills, { isDirectDiskAgent: isAntigravity });
-  // For Antigravity (which can read the file directly from disk!), keep the prompt clean if selection exists
-  const includeFullDocument = !isAntigravity || !selection?.text;
+  const sys = buildSystemPrompt(activeSkills);
   const userCtx = buildUserContextPrompt({
     prompt,
     workspaceDir,
@@ -385,9 +482,8 @@ export function buildSubscriptionPackage({
     selection,
     diagnostics,
     bibKeys,
-    includeFullDocument,
+    includeFullDocument: !(provider === 'antigravity' && selection?.text),
   });
-
   return `${sys}\n\n---\n\n${userCtx}`;
 }
 
@@ -410,9 +506,35 @@ export async function streamAgentResponse({
   const provider = overrideProvider || cfg.provider;
   const model = overrideModel || cfg.model;
 
-  if (['antigravity-bridge', 'chatgpt-web', 'claude-web', 'gemini-web'].includes(provider)) {
+  if (provider === 'antigravity') {
+    if (!hasLiveAntigravity()) {
+      throw new Error(
+        'Live Antigravity service is not detected in this shell. Launch Folio from inside Antigravity for direct calls, or switch to Claude CLI / another provider.'
+      );
+    }
+    const systemPrompt = buildSystemPrompt(activeSkills, { isDirectNoTools: true });
+    const userMessage = buildUserContextPrompt({
+      prompt,
+      workspaceDir,
+      filePath,
+      content,
+      selection,
+      diagnostics,
+      bibKeys,
+    });
+    return streamAntigravityLive({
+      model: model || 'gemini-4-neon-high',
+      systemPrompt,
+      userMessage,
+      history,
+      signal,
+      onDelta,
+    });
+  }
+
+  if (['chatgpt-web', 'claude-web', 'gemini-web'].includes(provider)) {
     throw new Error(
-      'This provider uses the Web/UI Subscription Bridge. Click "Copy & Open" in the Agent panel, then paste the AI reply into "Paste & Review Diff".'
+      'This provider uses the Web UI Subscription Bridge. Click the Copy & Open button, then paste the reply into "Paste AI Reply → Review Live Diff".'
     );
   }
 
@@ -444,10 +566,10 @@ export async function streamAgentResponse({
   }
   if (provider === 'anthropic') {
     const apiKey = resolveApiKey(cfg, 'anthropic');
-    if (!apiKey) throw new Error('Anthropic API key not configured. Open AI Settings to add a key or switch to a Web/CLI subscription.');
+    if (!apiKey) throw new Error('Anthropic API key not configured. Open AI Settings to add a key or switch to Claude CLI / Antigravity.');
     return streamAnthropicApi({
       apiKey,
-      model: model || 'claude-sonnet-4-20250514',
+      model: model || 'claude-sonnet-5-5',
       systemPrompt,
       userMessage,
       history,
@@ -457,10 +579,10 @@ export async function streamAgentResponse({
   }
   if (provider === 'gemini-api') {
     const apiKey = resolveApiKey(cfg, 'gemini-api');
-    if (!apiKey) throw new Error('Google Gemini API key not configured. Open AI Settings to configure it or use Gemini Web UI.');
+    if (!apiKey) throw new Error('Google Gemini API key not configured. Open AI Settings or use Antigravity.');
     return streamGeminiApi({
       apiKey,
-      model: model || 'gemini-2.5-pro',
+      model: model || 'gemini-4-neon',
       systemPrompt,
       userMessage,
       history,
@@ -475,15 +597,15 @@ export async function streamAgentResponse({
 
   if (provider === 'openai') {
     baseUrl = 'https://api.openai.com/v1';
-    resolvedModel = model || 'gpt-4.1';
+    resolvedModel = model || 'gpt-6.3-astra';
     if (!apiKey) throw new Error('OpenAI API key not configured. Open AI Settings or switch to ChatGPT Web UI / Codex CLI.');
   } else if (provider === 'openrouter') {
     baseUrl = 'https://openrouter.ai/api/v1';
-    resolvedModel = model || 'anthropic/claude-sonnet-4';
+    resolvedModel = model || 'google/gemini-4-neon';
     if (!apiKey) throw new Error('OpenRouter API key not configured.');
   } else if (provider === 'ollama') {
     baseUrl = baseUrl || 'http://127.0.0.1:11434/v1';
-    resolvedModel = model || 'llama3.2';
+    resolvedModel = model || 'qwen3:14b';
     apiKey = apiKey || 'ollama';
   } else {
     baseUrl = baseUrl || 'http://127.0.0.1:1234/v1';
@@ -512,10 +634,135 @@ function formatHistoryPrefix(history) {
   );
 }
 
+/**
+ * Direct live execution through the documented Antigravity local ConversationService.
+ * Streams completed planner response from transcript_full.jsonl and deletes the temporary helper conversation.
+ */
+async function streamAntigravityLive({ model, systemPrompt, userMessage, history, signal, onDelta }) {
+  const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
+  const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
+  const appDataDir =
+    process.env.ANTIGRAVITY_APP_DATA_DIR || path.join(os.homedir(), '.gemini', 'antigravity');
+
+  const headers = {
+    'Content-Type': 'application/json',
+    'Connect-Protocol-Version': '1',
+    'x-antigravity-csrf-token': csrf,
+  };
+
+  const fullPrompt = `${systemPrompt}\n\n---\n\n${formatHistoryPrefix(history)}${userMessage}`;
+
+  const createRes = await fetch(`http://${addr}/product.v1.ConversationService/CreateConversation`, {
+    method: 'POST',
+    signal,
+    headers,
+    body: JSON.stringify({
+      title: 'Folio LaTeX Co-Author',
+      model,
+      tags: ['folio-tex'],
+      prompt: [{ text: fullPrompt }],
+    }),
+  });
+
+  if (!createRes.ok) {
+    const errTxt = await createRes.text();
+    throw new Error(`Antigravity error (${createRes.status}): ${errTxt.slice(0, 300)}`);
+  }
+
+  const created = await createRes.json();
+  const cid = created?.conversation?.id;
+  if (!cid) {
+    throw new Error('Antigravity did not return a conversation ID.');
+  }
+
+  const cleanup = async () => {
+    try {
+      await fetch(`http://${addr}/product.v1.ConversationService/DeleteConversation`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ conversationId: cid }),
+      });
+    } catch {
+      // ignore cleanup error
+    }
+  };
+
+  try {
+    const logsDir = path.join(appDataDir, 'brain', cid, '.system_generated', 'logs');
+    const fullTranscriptPath = path.join(logsDir, 'transcript_full.jsonl');
+    const compactTranscriptPath = path.join(logsDir, 'transcript.jsonl');
+
+    const readLatestAssistantText = () => {
+      const target = fs.existsSync(fullTranscriptPath)
+        ? fullTranscriptPath
+        : fs.existsSync(compactTranscriptPath)
+          ? compactTranscriptPath
+          : null;
+      if (!target) return '';
+      const raw = fs.readFileSync(target, 'utf8');
+      const parts = [];
+      for (const line of raw.split(/\r?\n/)) {
+        if (!line.trim()) continue;
+        try {
+          const entry = JSON.parse(line);
+          if (entry.type === 'PLANNER_RESPONSE' && typeof entry.content === 'string' && entry.content.trim()) {
+            parts.push(entry.content);
+          }
+        } catch {
+          // ignore partial line while writing
+        }
+      }
+      return parts.join('\n\n');
+    };
+
+    let emittedLen = 0;
+    const deadline = Date.now() + 120_000;
+
+    while (Date.now() < deadline) {
+      if (signal?.aborted) break;
+
+      const textNow = readLatestAssistantText();
+      if (textNow.length > emittedLen) {
+        onDelta(textNow.slice(emittedLen));
+        emittedLen = textNow.length;
+      }
+
+      const pollRes = await fetch(`http://${addr}/product.v1.ConversationService/GetConversation`, {
+        method: 'POST',
+        signal,
+        headers,
+        body: JSON.stringify({ conversationId: cid }),
+      });
+
+      if (pollRes.ok) {
+        const pollData = await pollRes.json();
+        const runState = pollData?.conversation?.state?.runState || pollData?.state?.runState;
+        if (runState === 'RUN_STATE_IDLE') {
+          // Final flush after idle
+          const finalText = readLatestAssistantText();
+          if (finalText.length > emittedLen) {
+            onDelta(finalText.slice(emittedLen));
+            emittedLen = finalText.length;
+          }
+          break;
+        }
+      }
+
+      await new Promise((r) => setTimeout(r, 450));
+    }
+
+    if (emittedLen === 0 && !signal?.aborted) {
+      throw new Error('Antigravity finished without returning text output.');
+    }
+  } finally {
+    await cleanup();
+  }
+}
+
 function streamClaudeCli({ systemPrompt, userMessage, history, model, signal, onDelta }) {
   const bin = findBin('claude');
   if (!bin) {
-    throw new Error('Claude CLI (`claude`) not found on PATH. Switch to Claude.ai Web UI or another provider in AI Settings.');
+    throw new Error('Claude CLI (`claude`) not found on PATH. Switch to Antigravity or another provider in AI Settings.');
   }
 
   return new Promise((resolve, reject) => {
@@ -562,7 +809,7 @@ function streamClaudeCli({ systemPrompt, userMessage, history, model, signal, on
 function streamSimpleCli(binName, args, { systemPrompt, userMessage, history, signal, onDelta }) {
   const bin = findBin(binName);
   if (!bin) {
-    throw new Error(`\`${binName}\` CLI not found on PATH. Install it or switch to the Web UI Subscription Bridge in AI Settings.`);
+    throw new Error(`\`${binName}\` CLI not found on PATH. Install it or switch to Antigravity / Web UI Bridge.`);
   }
 
   return new Promise((resolve, reject) => {

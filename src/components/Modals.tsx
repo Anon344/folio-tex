@@ -292,7 +292,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const [selectedId, setSelectedId] = useState(config?.provider || 'antigravity-bridge');
+  const [selectedId, setSelectedId] = useState(config?.provider || 'antigravity');
   const [model, setModel] = useState(config?.model || '');
   const [baseUrl, setBaseUrl] = useState(config?.baseUrl || '');
   const [apiKey, setApiKey] = useState('');
@@ -316,16 +316,16 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
 
   const groups: { kind: AiProvider['kind']; label: string; icon: React.ReactNode; desc: string }[] = [
     {
-      kind: 'ui-subscription',
-      label: 'Existing UI Subscriptions (Zero API Key)',
-      icon: <Globe size={13} />,
-      desc: 'Use Antigravity, ChatGPT Plus/Pro, Claude.ai, or Gemini web subscriptions directly.',
+      kind: 'subscription-cli',
+      label: 'Live Subscriptions (In-App Direct Calls, Zero API Key)',
+      icon: <Terminal size={13} />,
+      desc: 'Runs live directly inside Folio via Antigravity, Claude CLI, Codex CLI, or Gemini CLI.',
     },
     {
-      kind: 'subscription-cli',
-      label: 'OAuth Subscription CLIs (In-App Streaming)',
-      icon: <Terminal size={13} />,
-      desc: 'Stream directly inside Folio using your signed-in ChatGPT / Google / Claude CLI.',
+      kind: 'ui-subscription',
+      label: 'Web UI Subscription Bridges (Zero API Key)',
+      icon: <Globe size={13} />,
+      desc: 'Use ChatGPT Plus/Pro, Claude.ai, or Gemini web subscriptions via 1-click skill packaging + Paste-to-Diff.',
     },
     {
       kind: 'local',
@@ -398,7 +398,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
                           <span className="provider-choice-name">{p.name}</span>
                           {p.kind === 'subscription-cli' && (
                             <span className={`avail-pill ${p.available ? 'on' : ''}`}>
-                              {p.available ? 'Detected' : 'Not installed'}
+                              {p.available ? 'Live' : 'Not installed'}
                             </span>
                           )}
                           {p.kind === 'ui-subscription' && <span className="avail-pill on">Ready</span>}
@@ -433,7 +433,9 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
                     />
                     <datalist id="folio-model-suggestions">
                       {activeProvider.models.map((m) => (
-                        <option key={m} value={m} />
+                        <option key={m.id} value={m.id}>
+                          {m.label}
+                        </option>
                       ))}
                     </datalist>
                   </label>

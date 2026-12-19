@@ -120,16 +120,18 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   const availableModels = useMemo(() => {
     const list = activeProvider?.models ? [...activeProvider.models] : [];
     const current = aiConfig?.model?.trim();
-    if (current && !list.includes(current)) {
-      list.unshift(current);
+    if (current && !list.some((m) => m.id === current)) {
+      list.unshift({ id: current, label: current });
     }
     if (list.length === 0 && activeProvider?.defaultModel) {
-      list.push(activeProvider.defaultModel);
+      list.push({ id: activeProvider.defaultModel, label: activeProvider.defaultModel });
     }
     return list;
   }, [activeProvider, aiConfig?.model]);
 
   const currentModel = aiConfig?.model || activeProvider?.defaultModel || '';
+  const currentModelLabel =
+    availableModels.find((m) => m.id === currentModel)?.label || currentModel;
 
   const isUiBridge = activeProvider?.kind === 'ui-subscription';
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
@@ -223,10 +225,8 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
             <span className="provider-name">{activeProvider?.name || 'Connect AI Subscription'}</span>
             <span className="provider-sub">
               {isUiBridge
-                ? activeProvider?.id === 'antigravity-bridge'
-                  ? 'Live disk sync · Zero API key'
-                  : 'Web UI Subscription Bridge · Zero API key'
-                : aiConfig?.model || activeProvider?.defaultModel || 'Click to configure'}
+                ? 'Web UI Subscription Bridge · Zero API key'
+                : `${currentModelLabel} · Live in-app`}
             </span>
           </div>
         </div>
@@ -307,6 +307,10 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                   <div className="agent-msg-error">
                     <AlertCircle size={14} />
                     <span>{msg.error}</span>
+                  </div>
+                ) : !cleanProse && patches.length === 0 && isStreaming ? (
+                  <div className="agent-msg-body" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                    Thinking with {currentModelLabel}…
                   </div>
                 ) : (
                   <>
@@ -405,8 +409,8 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
             }}
           >
             {availableModels.map((m) => (
-              <option key={m} value={m}>
-                {m}
+              <option key={m.id} value={m.id}>
+                {m.label}
               </option>
             ))}
             <option value="__custom__">Custom model…</option>

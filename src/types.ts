@@ -63,17 +63,23 @@ export interface WritingSkill {
   content: string;
 }
 
+export interface ModelOption {
+  id: string;
+  label: string;
+}
+
 export interface AiProvider {
   id: string;
   name: string;
   kind: 'ui-subscription' | 'subscription-cli' | 'local' | 'api';
+  liveDirect?: boolean;
   available: boolean;
   binaryPath?: string | null;
   requiresApiKey: boolean;
   hasEnvKey?: boolean;
   webUrl?: string | null;
   defaultModel: string;
-  models: string[];
+  models: ModelOption[];
   defaultBaseUrl?: string;
   setupHint: string;
 }
