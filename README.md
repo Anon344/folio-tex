@@ -11,7 +11,7 @@
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-4f46e5?style=flat-square)](./CONTRIBUTING.md)
 
-[Features](#-features) · [Quick Start](#-quick-start) · [AI Subscriptions](#-connecting-your-ai-subscription) · [Writing Skills](#-preloaded-academic-writing-skills) · [Templates](#-built-in-templates) · [Architecture](#-architecture) · [API](#-local-api--extensibility)
+[Features](#-features) · [Quick Start](#-quick-start) · [Agent-Native Setup](#-agent-native-download--setup) · [AI Subscriptions](#-connecting-your-ai-subscription) · [Writing Skills](#-preloaded-academic-writing-skills) · [Templates](#-built-in-templates) · [Architecture](#-architecture) · [API](#-local-api--extensibility)
 
 </div>
 
@@ -103,16 +103,65 @@ Open **http://localhost:3456** in your browser.
 
 ### For AI Agents (`llms.txt` & `AGENTS.md`)
 
-Folio ships with machine-readable agent setup files ([`llms.txt`](./llms.txt) and [`AGENTS.md`](./AGENTS.md)) and JSON diagnostics so any coding agent (Antigravity, Claude Code, Codex, Cursor) can install, verify, and operate Folio autonomously:
+---
+
+## Agent-Native Download & Setup
+
+Folio is built from the ground up so **any coding or desktop AI agent** (Antigravity, Claude Code, OpenAI Codex, Cursor, Windsurf) can download, install, verify, and operate it autonomously with zero manual prompts.
+
+### 1. Give Your Agent One Prompt
+
+Paste this directly into your AI agent:
+
+> ```text
+> Install Folio from https://github.com/Anon344/folio-tex (read its llms.txt and AGENTS.md), run `folio --doctor --json` to verify the LaTeX engine and AI providers, and start Folio on my current paper folder at http://localhost:3456.
+> ```
+
+### 2. Autonomous Headless Install & Health Check
+
+Agents can execute a complete, idempotent, non-interactive installation and receive structured JSON diagnostics in one turn:
 
 ```bash
-# Install non-interactively and verify compiler + AI providers as JSON
+# Non-interactive download, Tectonic check/install, build, and CLI link
 curl -fsSL https://raw.githubusercontent.com/Anon344/folio-tex/main/install.sh | bash
+
+# Machine-readable environment verification (exit 0 when compiler + dist are ready)
 folio --doctor --json
 
-# Launch headless against a project folder
-folio --dir /path/to/paper --port 3456
+# Or run zero-clone directly via npx
+npx -y github:Anon344/folio-tex --dir /path/to/paper --port 3456
 ```
+
+Sample `folio --doctor --json` output:
+
+```json
+{
+  "version": "0.1.1",
+  "node": "v24.16.0",
+  "distBuilt": true,
+  "latexEngines": [{ "id": "tectonic", "path": "/opt/homebrew/bin/tectonic" }],
+  "spellcheckDictionary": "/usr/share/dict/words",
+  "liveAiProviders": [
+    { "id": "antigravity", "name": "Antigravity (Live Subscription)", "defaultModel": "gemini-4-neon-high" }
+  ],
+  "ok": true
+}
+```
+
+### 3. Machine-Readable Agent Discovery Files
+
+| File | Raw URL | Purpose |
+| :--- | :--- | :--- |
+| **`llms.txt`** | `https://raw.githubusercontent.com/Anon344/folio-tex/main/llms.txt` | Compact agent index: install commands, `--doctor`, REST/WS endpoints, and `latex-patch` format. |
+| **`AGENTS.md`** | `https://raw.githubusercontent.com/Anon344/folio-tex/main/AGENTS.md` | Auto-loaded agent instructions for operating Folio, editing live workspaces, and running `npm run check`. |
+| **`skills/*.md`** | [`skills/`](./skills) | 10 academic writing skills with YAML frontmatter that agents can read and enforce directly. |
+
+### 4. Live Co-Editing Loop for Agents
+
+Once Folio is running on `http://127.0.0.1:3456`:
+1. **Inspect context:** `GET /api/agent/context` returns `workspaceDir`, `mainFile`, `bibKeys`, compiler `diagnostics`, and active `skills`.
+2. **Edit directly on disk:** Write to `.tex`, `.bib`, or asset files inside `workspaceDir`—Folio's `chokidar` watcher updates the browser editor and recompiles the PDF automatically.
+3. **Verify zero errors:** Poll `GET /api/state` to confirm `lastCompile.success === true` and `diagnostics` has zero errors.
 
 ### CLI Usage
 
