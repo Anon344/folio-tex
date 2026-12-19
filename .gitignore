@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.build-cache/
+workspace/
+.folio/
+.DS_Store
+*.log
+.env
+.env.local
+coverage/
+*.tgz
