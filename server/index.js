@@ -778,7 +778,9 @@ export function startServer(options = {}) {
     res.flushHeaders?.();
 
     const ac = new AbortController();
-    req.on('close', () => ac.abort());
+    res.on('close', () => {
+      if (!res.writableEnded) ac.abort();
+    });
 
     const writeEvent = (obj) => {
       if (!res.writableEnded) {
