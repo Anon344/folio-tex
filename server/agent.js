@@ -57,8 +57,8 @@ export async function detectProviders() {
       available: true,
       requiresApiKey: false,
       webUrl: null,
-      defaultModel: 'Antigravity',
-      models: [],
+      defaultModel: 'Gemini 2.5 Pro',
+      models: ['Gemini 2.5 Pro', 'Gemini 2.5 Flash', 'Claude Sonnet 4', 'Claude Opus 4', 'GPT-5'],
       setupHint:
         'Packages your active skills, file path, selection, and compiler errors for Antigravity — Antigravity edits your local .tex file directly and Folio auto-recompiles live.',
     },
@@ -69,8 +69,8 @@ export async function detectProviders() {
       available: true,
       requiresApiKey: false,
       webUrl: 'https://chatgpt.com/',
-      defaultModel: 'ChatGPT Web',
-      models: [],
+      defaultModel: 'GPT-5',
+      models: ['GPT-5', 'GPT-5 Thinking', 'o3', 'GPT-4.1', 'GPT-4o'],
       setupHint:
         'Use your existing ChatGPT Plus/Pro web subscription with zero API cost: 1-click copies skill-packed context & opens ChatGPT; paste the reply back for instant live diff review.',
     },
@@ -81,8 +81,8 @@ export async function detectProviders() {
       available: true,
       requiresApiKey: false,
       webUrl: 'https://claude.ai/new',
-      defaultModel: 'Claude.ai Web',
-      models: [],
+      defaultModel: 'Claude Sonnet 4',
+      models: ['Claude Opus 4', 'Claude Sonnet 4', 'Claude 3.7 Sonnet', 'Claude 3.5 Haiku'],
       setupHint:
         'Use your existing Claude.ai web subscription with zero API cost: 1-click sends skills + LaTeX context to Claude.ai; paste the reply back for instant live diff review.',
     },
@@ -93,8 +93,8 @@ export async function detectProviders() {
       available: true,
       requiresApiKey: false,
       webUrl: 'https://gemini.google.com/app',
-      defaultModel: 'Gemini Web',
-      models: [],
+      defaultModel: 'Gemini 2.5 Pro',
+      models: ['Gemini 2.5 Pro', 'Gemini 2.5 Flash', 'Deep Research'],
       setupHint:
         'Use your existing Gemini web subscription with zero API cost: 1-click packages skills + LaTeX context; paste the reply back for instant live diff review.',
     },
@@ -107,8 +107,8 @@ export async function detectProviders() {
       available: Boolean(codexBin),
       binaryPath: codexBin,
       requiresApiKey: false,
-      defaultModel: '',
-      models: ['gpt-5', 'o3', 'gpt-4.1'],
+      defaultModel: 'gpt-5',
+      models: ['gpt-5', 'o3', 'o4-mini', 'gpt-4.1'],
       setupHint: 'Streams directly inside Folio using your ChatGPT Plus/Pro login (`npm i -g @openai/codex && codex login`).',
     },
     {
@@ -118,7 +118,7 @@ export async function detectProviders() {
       available: Boolean(geminiBin),
       binaryPath: geminiBin,
       requiresApiKey: false,
-      defaultModel: '',
+      defaultModel: 'gemini-2.5-pro',
       models: ['gemini-2.5-pro', 'gemini-2.5-flash'],
       setupHint: 'Streams directly inside Folio using your Google account (`npm i -g @google/gemini-cli`).',
     },
@@ -431,10 +431,16 @@ export async function streamAgentResponse({
     return streamClaudeCli({ systemPrompt, userMessage, history, model, signal, onDelta });
   }
   if (provider === 'codex-cli') {
-    return streamSimpleCli('codex', ['exec', '-'], { systemPrompt, userMessage, history, signal, onDelta });
+    const args = ['exec'];
+    if (model) args.push('-m', model);
+    args.push('-');
+    return streamSimpleCli('codex', args, { systemPrompt, userMessage, history, signal, onDelta });
   }
   if (provider === 'gemini-cli') {
-    return streamSimpleCli('gemini', ['-p', ''], { systemPrompt, userMessage, history, signal, onDelta });
+    const args = [];
+    if (model) args.push('-m', model);
+    args.push('-p', '');
+    return streamSimpleCli('gemini', args, { systemPrompt, userMessage, history, signal, onDelta });
   }
   if (provider === 'anthropic') {
     const apiKey = resolveApiKey(cfg, 'anthropic');

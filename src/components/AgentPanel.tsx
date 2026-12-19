@@ -38,6 +38,7 @@ interface AgentPanelProps {
   messages: AgentMessage[];
   isStreaming: boolean;
   onToggleSkill: (id: string) => void;
+  onModelChange: (model: string) => void;
   onOpenSkillsModal: () => void;
   onOpenAiSettings: () => void;
   onSendPrompt: (prompt: string) => void;
@@ -94,6 +95,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   messages,
   isStreaming,
   onToggleSkill,
+  onModelChange,
   onOpenSkillsModal,
   onOpenAiSettings,
   onSendPrompt,
@@ -114,6 +116,20 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
     () => providers.find((p) => p.id === aiConfig?.provider) || providers[0],
     [providers, aiConfig]
   );
+
+  const availableModels = useMemo(() => {
+    const list = activeProvider?.models ? [...activeProvider.models] : [];
+    const current = aiConfig?.model?.trim();
+    if (current && !list.includes(current)) {
+      list.unshift(current);
+    }
+    if (list.length === 0 && activeProvider?.defaultModel) {
+      list.push(activeProvider.defaultModel);
+    }
+    return list;
+  }, [activeProvider, aiConfig?.model]);
+
+  const currentModel = aiConfig?.model || activeProvider?.defaultModel || '';
 
   const isUiBridge = activeProvider?.kind === 'ui-subscription';
   const errorCount = diagnostics.filter((d) => d.severity === 'error').length;
@@ -359,15 +375,42 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
 
       {/* Composer */}
       <div className="agent-composer">
-        <div className="context-chips">
-          {activeFile && <span className="ctx-chip">{activeFile}</span>}
-          {selection && (
-            <span className="ctx-chip accent">
-              Ln {selection.fromLine}–{selection.toLine}
-            </span>
-          )}
-          {bibKeys.length > 0 && <span className="ctx-chip">{bibKeys.length} refs</span>}
-          {errorCount > 0 && <span className="ctx-chip danger">{errorCount} err</span>}
+        <div className="composer-meta-row">
+          <div className="context-chips">
+            {activeFile && <span className="ctx-chip">{activeFile}</span>}
+            {selection && (
+              <span className="ctx-chip accent">
+                Ln {selection.fromLine}–{selection.toLine}
+              </span>
+            )}
+            {bibKeys.length > 0 && <span className="ctx-chip">{bibKeys.length} refs</span>}
+            {errorCount > 0 && <span className="ctx-chip danger">{errorCount} err</span>}
+          </div>
+
+          <select
+            className="chat-model-select"
+            aria-label="Select AI Model"
+            title={`Model for ${activeProvider?.name || 'AI'}`}
+            value={currentModel}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val === '__custom__') {
+                const entered = window.prompt('Enter custom model name / ID:', currentModel);
+                if (entered && entered.trim()) {
+                  onModelChange(entered.trim());
+                }
+              } else {
+                onModelChange(val);
+              }
+            }}
+          >
+            {availableModels.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+            <option value="__custom__">Custom model…</option>
+          </select>
         </div>
 
         <div className="composer-input-wrap">

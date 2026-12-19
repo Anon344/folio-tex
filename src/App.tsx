@@ -501,6 +501,27 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleModelChange = useCallback(
+    async (nextModel: string) => {
+      if (!aiConfig) return;
+      const res = await fetch('/api/agent/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: aiConfig.provider,
+          model: nextModel,
+          baseUrl: aiConfig.baseUrl,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAiConfig(data.config);
+        showToast(`Model set to ${nextModel}`);
+      }
+    },
+    [aiConfig, showToast]
+  );
+
   const handleToggleSkill = useCallback((id: string) => {
     setEnabledSkillIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }, []);
@@ -555,7 +576,7 @@ export const App: React.FC = () => {
         {
           id: `a-${Date.now() + 1}`,
           role: 'assistant',
-          provider: activeProvider?.name,
+          provider: `${activeProvider?.name || 'AI'}${aiConfig?.model ? ` · ${aiConfig.model}` : ''}`,
           content:
             activeProvider?.id === 'antigravity-bridge'
               ? `Copied skill-packed context (${enabledSkillIds.length} writing skill${enabledSkillIds.length === 1 ? '' : 's'} + exact file path) to clipboard.\n\nPaste into Antigravity — Antigravity can edit \`${activeFileRef.current}\` directly on disk and Folio will auto-recompile live, or paste any \`latex-patch\` reply below to review a diff.`
@@ -1307,6 +1328,7 @@ export const App: React.FC = () => {
             messages={messages}
             isStreaming={isStreaming}
             onToggleSkill={handleToggleSkill}
+            onModelChange={handleModelChange}
             onOpenSkillsModal={() => setSkillsModalOpen(true)}
             onOpenAiSettings={() => setAiSettingsOpen(true)}
             onSendPrompt={handleSendStreamingPrompt}
