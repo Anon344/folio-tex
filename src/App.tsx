@@ -70,8 +70,8 @@ export const App: React.FC = () => {
     return (localStorage.getItem('folio-theme') as 'light' | 'dark') || 'light';
   });
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState(225);
-  const [pdfWidthPct, setPdfWidthPct] = useState(44);
+  const [sidebarWidth, setSidebarWidth] = useState(200);
+  const [pdfFlexPct, setPdfFlexPct] = useState(50);
   const [agentOpen, setAgentOpen] = useState(true);
 
   const [workspaceDir, setWorkspaceDir] = useState('');
@@ -165,9 +165,17 @@ export const App: React.FC = () => {
     localStorage.setItem('folio-skills', JSON.stringify(enabledSkillIds));
   }, [enabledSkillIds]);
 
-  // Global keyboard shortcuts (Cmd+K palette, Cmd+L AI panel)
+  // Global keyboard shortcuts (Cmd+K palette, Cmd+L AI panel, Escape closes modals)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPaletteOpen(false);
+        setFolderModalOpen(false);
+        setTemplateModalOpen(false);
+        setAiSettingsOpen(false);
+        setSkillsModalOpen(false);
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
@@ -836,11 +844,12 @@ export const App: React.FC = () => {
       const container = workspaceRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      const agentW = agentOpen ? 340 : 0;
-      const usableWidth = rect.width - (sidebarOpen ? sidebarWidth : 0) - agentW;
+      const agentW = agentOpen ? 310 : 0;
+      const sideW = sidebarOpen ? sidebarWidth : 0;
+      const centerWidth = Math.max(320, rect.width - sideW - agentW);
       const fromPdfRight = rect.right - agentW - ev.clientX;
-      const pct = (fromPdfRight / Math.max(300, usableWidth)) * 100;
-      setPdfWidthPct(Math.min(68, Math.max(24, pct)));
+      const pct = (fromPdfRight / centerWidth) * 100;
+      setPdfFlexPct(Math.min(70, Math.max(28, pct)));
     };
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
@@ -1028,8 +1037,9 @@ export const App: React.FC = () => {
           </>
         )}
 
-        {/* CENTER EDITOR PANE */}
-        <section className="editor-pane">
+        {/* CENTER EDITOR + PDF SPLIT STAGE */}
+        <div className="center-stage">
+        <section className="editor-pane" style={{ flex: `1 1 ${100 - pdfFlexPct}%` }}>
           <div className="pane-subheader">
             <div className="editor-file-info">
               <span className="editor-filename">{activeFile || 'No file selected'}</span>
@@ -1270,7 +1280,7 @@ export const App: React.FC = () => {
         <div className="resize-handle" onMouseDown={startPdfResize} />
 
         {/* RIGHT PDF PREVIEW PANE */}
-        <div style={{ width: `${pdfWidthPct}%`, flexShrink: 0, height: '100%' }}>
+        <div className="pdf-stage-wrap" style={{ flex: `1 1 ${pdfFlexPct}%` }}>
           <PdfViewer
             pdfVersion={pdfVersion}
             hasPdf={Boolean(lastCompile?.hasPdf || pdfVersion > 0)}
@@ -1279,6 +1289,7 @@ export const App: React.FC = () => {
             onInverseSync={handleInverseSync}
             onPageCountChange={setPageCount}
           />
+        </div>
         </div>
 
         {/* AGENT-NATIVE CO-AUTHOR PANEL */}

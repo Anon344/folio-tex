@@ -737,12 +737,25 @@ body,
 }
 
 /* ================= EDITOR PANE ================= */
-.editor-pane {
+.center-stage {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
+.editor-pane {
   min-width: 240px;
   display: flex;
   flex-direction: column;
   background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.pdf-stage-wrap {
+  min-width: 240px;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -763,6 +776,8 @@ body,
   align-items: center;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
+  flex: 1;
 }
 
 .editor-filename {
@@ -1115,7 +1130,7 @@ body,
 
 /* ================= AGENT CO-AUTHOR PANEL ================= */
 .agent-pane {
-  width: 340px;
+  width: 310px;
   flex-shrink: 0;
   height: 100%;
   background: var(--bg-surface);
