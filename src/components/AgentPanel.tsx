@@ -13,6 +13,7 @@ import {
   BookOpen,
   Trash2,
   ChevronRight,
+  Globe,
 } from 'lucide-react';
 import {
   AgentMessage,
@@ -37,6 +38,8 @@ interface AgentPanelProps {
   bibKeys: string[];
   messages: AgentMessage[];
   isStreaming: boolean;
+  webSearchEnabled: boolean;
+  onToggleWebSearch: () => void;
   onToggleSkill: (id: string) => void;
   onModelChange: (model: string) => void;
   onOpenSkillsModal: () => void;
@@ -94,6 +97,8 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   bibKeys,
   messages,
   isStreaming,
+  webSearchEnabled,
+  onToggleWebSearch,
   onToggleSkill,
   onModelChange,
   onOpenSkillsModal,
@@ -303,6 +308,25 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                   )}
                 </div>
 
+                {msg.sources && msg.sources.length > 0 && (
+                  <div className="msg-sources">
+                    {msg.sources.map((src, si) => (
+                      <a
+                        key={`${src.url}-${si}`}
+                        className="source-chip"
+                        href={src.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={`${src.title}${src.authors ? ` — ${src.authors}` : ''}`}
+                      >
+                        <Globe size={10} />
+                        <span className="source-kind">{src.kind.toUpperCase()}</span>
+                        <span className="source-title">{src.title}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+
                 {msg.error ? (
                   <div className="agent-msg-error">
                     <AlertCircle size={14} />
@@ -310,7 +334,9 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                   </div>
                 ) : !cleanProse && patches.length === 0 && isStreaming ? (
                   <div className="agent-msg-body" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                    Thinking with {currentModelLabel}…
+                    {msg.phase === 'searching'
+                      ? 'Searching web & arXiv / OpenAlex…'
+                      : `Thinking with ${currentModelLabel}…`}
                   </div>
                 ) : (
                   <>
@@ -391,30 +417,46 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
             {errorCount > 0 && <span className="ctx-chip danger">{errorCount} err</span>}
           </div>
 
-          <select
-            className="chat-model-select"
-            aria-label="Select AI Model"
-            title={`Model for ${activeProvider?.name || 'AI'}`}
-            value={currentModel}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val === '__custom__') {
-                const entered = window.prompt('Enter custom model name / ID:', currentModel);
-                if (entered && entered.trim()) {
-                  onModelChange(entered.trim());
-                }
-              } else {
-                onModelChange(val);
+          <div className="composer-right-controls">
+            <button
+              type="button"
+              className={`web-toggle-btn ${webSearchEnabled ? 'on' : ''}`}
+              onClick={onToggleWebSearch}
+              title={
+                webSearchEnabled
+                  ? 'Web & arXiv/OpenAlex Internet Access: ON (click to disable)'
+                  : 'Web Access: OFF (click to allow live internet search & URL reading)'
               }
-            }}
-          >
-            {availableModels.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-            <option value="__custom__">Custom model…</option>
-          </select>
+            >
+              <Globe size={11} />
+              <span>Web</span>
+            </button>
+
+            <select
+              className="chat-model-select"
+              aria-label="Select AI Model"
+              title={`Model for ${activeProvider?.name || 'AI'}`}
+              value={currentModel}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '__custom__') {
+                  const entered = window.prompt('Enter custom model name / ID:', currentModel);
+                  if (entered && entered.trim()) {
+                    onModelChange(entered.trim());
+                  }
+                } else {
+                  onModelChange(val);
+                }
+              }}
+            >
+              {availableModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+              <option value="__custom__">Custom model…</option>
+            </select>
+          </div>
         </div>
 
         <div className="composer-input-wrap">

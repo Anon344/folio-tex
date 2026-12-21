@@ -15,6 +15,7 @@ import { TEMPLATES } from './templates.js';
 import { listSkills, saveWorkspaceSkill } from './skills.js';
 import { checkLatexSpelling, addWordToWorkspaceDictionary } from './spellcheck.js';
 import { extractProjectArchive, isArchiveFilename } from './archive.js';
+import { gatherWebContext } from './websearch.js';
 import {
   detectProviders,
   loadAgentConfig,
@@ -807,7 +808,18 @@ export function startServer(options = {}) {
     });
   });
 
-  app.post('/api/agent/package', (req, res) => {
+  app.get('/api/web/search', async (req, res) => {
+    try {
+      const q = String(req.query.q || '').trim();
+      if (!q) return res.json({ sources: [] });
+      const result = await gatherWebContext(q);
+      res.json({ sources: result.sources });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/agent/package', async (req, res) => {
     try {
       const {
         provider,
@@ -816,10 +828,12 @@ export function startServer(options = {}) {
         content = '',
         selection = null,
         skillIds = [],
+        webSearch = true,
       } = req.body || {};
 
       const allSkills = listSkills(workspaceDir);
       const activeSkills = allSkills.filter((s) => skillIds.includes(s.id));
+      const web = webSearch ? await gatherWebContext(prompt) : { sources: [], contextMarkdown: '' };
       const packaged = buildSubscriptionPackage({
         provider: provider || loadAgentConfig().provider,
         prompt,
@@ -829,9 +843,10 @@ export function startServer(options = {}) {
         selection,
         diagnostics: lastCompileResult?.diagnostics || [],
         bibKeys: collectBibKeys(workspaceDir),
+        webContext: web.contextMarkdown,
         activeSkills,
       });
-      res.json({ ok: true, packaged });
+      res.json({ ok: true, packaged, sources: web.sources });
     } catch (err) {
       res.status(400).json({ error: err.message });
     }
@@ -847,6 +862,7 @@ export function startServer(options = {}) {
       skillIds = [],
       provider,
       model,
+      webSearch = true,
     } = req.body || {};
 
     res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
@@ -869,6 +885,17 @@ export function startServer(options = {}) {
       const allSkills = listSkills(workspaceDir);
       const activeSkills = allSkills.filter((s) => skillIds.includes(s.id));
 
+      let webContext = '';
+      if (webSearch) {
+        writeEvent({ type: 'status', phase: 'searching' });
+        const web = await gatherWebContext(prompt);
+        webContext = web.contextMarkdown;
+        if (web.sources.length > 0) {
+          writeEvent({ type: 'sources', sources: web.sources });
+        }
+      }
+      writeEvent({ type: 'status', phase: 'thinking' });
+
       await streamAgentResponse({
         prompt,
         history,
@@ -878,6 +905,8 @@ export function startServer(options = {}) {
         selection,
         diagnostics: lastCompileResult?.diagnostics || [],
         bibKeys: collectBibKeys(workspaceDir),
+        webContext,
+        webSearch,
         activeSkills,
         overrideProvider: provider,
         overrideModel: model,

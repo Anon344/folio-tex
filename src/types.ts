@@ -117,6 +117,17 @@ export interface LatexPatch {
   applied?: boolean;
 }
 
+export interface WebSource {
+  kind: 'arxiv' | 'paper' | 'web' | 'url';
+  title: string;
+  url: string;
+  authors?: string;
+  year?: string;
+  doi?: string;
+  arxivId?: string;
+  snippet?: string;
+}
+
 export interface AgentMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -124,5 +135,7 @@ export interface AgentMessage {
   timestamp: number;
   provider?: string;
   skills?: string[];
+  sources?: WebSource[];
+  phase?: 'searching' | 'thinking';
   error?: string;
 }

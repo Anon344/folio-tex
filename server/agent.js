@@ -381,13 +381,15 @@ function resolveApiKey(cfg, provider) {
   return cfg.apiKeys?.[provider] || envMap[provider] || '';
 }
 
-export function buildSystemPrompt(activeSkills, { isDirectNoTools = false } = {}) {
+export function buildSystemPrompt(activeSkills, { isDirectNoTools = false, webSearch = true } = {}) {
   const skillSections = activeSkills.length
     ? activeSkills.map((s) => `### Skill: ${s.name}\n${s.content}`).join('\n\n')
     : 'Write clear, rigorous, human-sounding academic prose.';
 
   const toolNotice = isDirectNoTools
-    ? '\nIMPORTANT: Do NOT call any tools, read files, or modify files on disk. Everything you need is provided in this prompt. Reply directly with concise Markdown and `latex-patch` blocks so the user can review and apply them with one click inside Folio.\n'
+    ? webSearch
+      ? '\nIMPORTANT: Do NOT edit local files on disk (return `latex-patch` blocks so the user can review and apply diffs inside Folio). You MAY use your web search / URL reading tools to look up recent papers, facts, DOIs, or documentation on the internet whenever helpful.\n'
+      : '\nIMPORTANT: Do NOT call any tools, browse the web, or modify files on disk. Everything you need is provided in this prompt. Reply directly with concise Markdown and `latex-patch` blocks so the user can review and apply them with one click inside Folio.\n'
     : '';
 
   return `You are Folio, an academic LaTeX co-author embedded inside a real-time local LaTeX studio.${toolNotice}
@@ -419,6 +421,7 @@ export function buildUserContextPrompt({
   selection,
   diagnostics,
   bibKeys,
+  webContext,
   includeFullDocument = true,
 }) {
   const parts = [];
@@ -442,6 +445,10 @@ export function buildUserContextPrompt({
     if (top) {
       parts.push(`Current LaTeX compiler diagnostics:\n${top}`);
     }
+  }
+
+  if (webContext) {
+    parts.push(webContext);
   }
 
   if (selection && selection.text) {
@@ -471,6 +478,7 @@ export function buildSubscriptionPackage({
   selection,
   diagnostics,
   bibKeys,
+  webContext,
   activeSkills = [],
 }) {
   const sys = buildSystemPrompt(activeSkills);
@@ -482,6 +490,7 @@ export function buildSubscriptionPackage({
     selection,
     diagnostics,
     bibKeys,
+    webContext,
     includeFullDocument: !(provider === 'antigravity' && selection?.text),
   });
   return `${sys}\n\n---\n\n${userCtx}`;
@@ -496,6 +505,8 @@ export async function streamAgentResponse({
   selection,
   diagnostics,
   bibKeys,
+  webContext = '',
+  webSearch = true,
   activeSkills = [],
   overrideProvider,
   overrideModel,
@@ -512,7 +523,7 @@ export async function streamAgentResponse({
         'Live Antigravity service is not detected in this shell. Launch Folio from inside Antigravity for direct calls, or switch to Claude CLI / another provider.'
       );
     }
-    const systemPrompt = buildSystemPrompt(activeSkills, { isDirectNoTools: true });
+    const systemPrompt = buildSystemPrompt(activeSkills, { isDirectNoTools: true, webSearch });
     const userMessage = buildUserContextPrompt({
       prompt,
       workspaceDir,
@@ -521,6 +532,7 @@ export async function streamAgentResponse({
       selection,
       diagnostics,
       bibKeys,
+      webContext,
     });
     return streamAntigravityLive({
       model: model || 'gemini-4-neon-high',
@@ -538,7 +550,7 @@ export async function streamAgentResponse({
     );
   }
 
-  const systemPrompt = buildSystemPrompt(activeSkills);
+  const systemPrompt = buildSystemPrompt(activeSkills, { webSearch });
   const userMessage = buildUserContextPrompt({
     prompt,
     workspaceDir,
@@ -547,10 +559,11 @@ export async function streamAgentResponse({
     selection,
     diagnostics,
     bibKeys,
+    webContext,
   });
 
   if (provider === 'claude-cli') {
-    return streamClaudeCli({ systemPrompt, userMessage, history, model, signal, onDelta });
+    return streamClaudeCli({ systemPrompt, userMessage, history, model, webSearch, signal, onDelta });
   }
   if (provider === 'codex-cli') {
     const args = ['exec'];
@@ -586,6 +599,7 @@ export async function streamAgentResponse({
       systemPrompt,
       userMessage,
       history,
+      webSearch,
       signal,
       onDelta,
     });
@@ -759,14 +773,19 @@ async function streamAntigravityLive({ model, systemPrompt, userMessage, history
   }
 }
 
-function streamClaudeCli({ systemPrompt, userMessage, history, model, signal, onDelta }) {
+function streamClaudeCli({ systemPrompt, userMessage, history, model, webSearch = true, signal, onDelta }) {
   const bin = findBin('claude');
   if (!bin) {
     throw new Error('Claude CLI (`claude`) not found on PATH. Switch to Antigravity or another provider in AI Settings.');
   }
 
   return new Promise((resolve, reject) => {
-    const args = ['-p', '--no-session-persistence', '--tools', '', '--system-prompt', systemPrompt];
+    const args = ['-p', '--no-session-persistence', '--system-prompt', systemPrompt];
+    if (webSearch) {
+      args.push('--allowedTools', 'WebSearch,WebFetch');
+    } else {
+      args.push('--tools', '');
+    }
     if (model && !model.includes('/')) {
       args.push('--model', model);
     }
@@ -904,7 +923,7 @@ async function streamOpenAiCompatible({ baseUrl, apiKey, model, systemPrompt, us
   });
 }
 
-async function streamGeminiApi({ apiKey, model, systemPrompt, userMessage, history, signal, onDelta }) {
+async function streamGeminiApi({ apiKey, model, systemPrompt, userMessage, history, webSearch = true, signal, onDelta }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
   )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
@@ -917,14 +936,19 @@ async function streamGeminiApi({ apiKey, model, systemPrompt, userMessage, histo
     { role: 'user', parts: [{ text: userMessage }] },
   ];
 
+  const payload = {
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents,
+  };
+  if (webSearch) {
+    payload.tools = [{ google_search: {} }];
+  }
+
   const res = await fetch(url, {
     method: 'POST',
     signal,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok) {

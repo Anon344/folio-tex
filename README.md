@@ -45,6 +45,7 @@ Cloud LaTeX editors introduce upload latency, compile timeouts, subscription pay
 
 ### Agent-Native Co-Author & Universal Subscription Support
 - **Use Existing AI Subscriptions (Zero API Key):** Connect **Antigravity** (direct live in-app calls), **Claude CLI**, **OpenAI Codex CLI**, **Gemini CLI**, or 1-click Web UI bridges for **ChatGPT Plus/Pro**, **Claude.ai**, and **Gemini Web**.
+- **Live Internet & Academic Citation Access:** Toggle the **`Web`** pill in chat (ON by default) so every model can read pasted `https://` URLs and search **arXiv**, **OpenAlex**, and the **Web** live—displaying clickable verified source chips with exact DOIs and BibTeX, alongside native web search for Antigravity, Claude CLI (`WebSearch`/`WebFetch`), and Gemini API (`google_search`).
 - **Inline Model Switcher:** Switch models directly inside the chat composer bar (`Gemini 4 Neon`, `Gemini 4 Carbon`, `Gemini 4 Hydrogen`, `Gemini Helium`, `Claude Opus/Sonnet 5.5`, `GPT-6.3 Astra`, `GPT-6.2 Sol`, Ollama local models, or any custom model ID).
 - **Interactive Diff Review:** Proposed edits render as unified Red/Green Diff Cards with **Apply & Recompile**—Folio never silently overwrites your draft.
 - **Context-Aware Everywhere:** Automatically attaches active file, line selection, workspace BibTeX keys, and live compiler diagnostics. Includes a **Floating Selection Bar** (`De-AI`, `Tighten`, `Academic`, `Ask ⌘K`), Spotlight **Command Palette (`Cmd+K`)**, and 1-click **Fix with AI** buttons on compiler errors.
@@ -322,7 +323,8 @@ External tools, scripts, and agents can interact with a running Folio instance o
 | `GET /api/synctex/forward` | Source `(file, line)` → PDF `(page, x, y, width, height)` |
 | `GET /api/synctex/inverse` | PDF `(page, x, y)` → Source `(file, line)` |
 | `POST /api/spellcheck` | Run LaTeX-aware spellcheck against submitted source text |
-| `POST /api/agent/stream` | Stream NDJSON completion chunks using configured provider, model, and skills |
+| `GET /api/web/search?q=...` | Live academic (arXiv / OpenAlex) and general web search returning verified URLs, DOIs & BibTeX |
+| `POST /api/agent/stream` | Stream NDJSON completion chunks (with optional `webSearch: true`) using configured provider, model, and skills |
 
 ---
 

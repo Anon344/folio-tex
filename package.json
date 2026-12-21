@@ -51,7 +51,7 @@
     "start": "node bin/folio.js",
     "doctor": "node bin/folio.js --doctor",
     "dev": "vite build && node bin/folio.js",
-    "check": "npm run typecheck && npm run build && node --check server/index.js server/compiler.js server/synctex.js server/agent.js server/skills.js server/spellcheck.js server/archive.js bin/folio.js",
+    "check": "npm run typecheck && npm run build && node --check server/index.js server/compiler.js server/synctex.js server/agent.js server/skills.js server/spellcheck.js server/archive.js server/websearch.js bin/folio.js",
     "prepublishOnly": "npm run check"
   },
   "dependencies": {

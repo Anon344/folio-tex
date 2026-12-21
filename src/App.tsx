@@ -133,6 +133,10 @@ export const App: React.FC = () => {
   });
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('folio-web-search');
+    return saved === null ? true : saved === 'true';
+  });
   const streamAbortRef = useRef<AbortController | null>(null);
 
   const [toast, setToast] = useState<string | null>(null);
@@ -166,6 +170,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('folio-skills', JSON.stringify(enabledSkillIds));
   }, [enabledSkillIds]);
+
+  useEffect(() => {
+    localStorage.setItem('folio-web-search', String(webSearchEnabled));
+  }, [webSearchEnabled]);
 
   // Global keyboard shortcuts (Cmd+K palette, Cmd+L AI panel, Escape closes modals)
   useEffect(() => {
@@ -559,6 +567,7 @@ export const App: React.FC = () => {
           content: latestContentRef.current,
           selection,
           skillIds: enabledSkillIds,
+          webSearch: webSearchEnabled,
         }),
       });
       if (!res.ok) return;
@@ -582,6 +591,7 @@ export const App: React.FC = () => {
           id: `a-${Date.now() + 1}`,
           role: 'assistant',
           provider: `${activeProvider?.name || 'AI'}${aiConfig?.model ? ` · ${aiConfig.model}` : ''}`,
+          sources: data.sources || [],
           content:
             activeProvider?.id === 'antigravity-bridge'
               ? `Copied skill-packed context (${enabledSkillIds.length} writing skill${enabledSkillIds.length === 1 ? '' : 's'} + exact file path) to clipboard.\n\nPaste into Antigravity — Antigravity can edit \`${activeFileRef.current}\` directly on disk and Folio will auto-recompile live, or paste any \`latex-patch\` reply below to review a diff.`
@@ -595,7 +605,7 @@ export const App: React.FC = () => {
       }
       showToast('Copied skill-packed prompt to clipboard!');
     },
-    [aiConfig, activeProvider, selection, enabledSkillIds, showToast]
+    [aiConfig, activeProvider, selection, enabledSkillIds, webSearchEnabled, showToast]
   );
 
   const handleIngestPastedReply = useCallback(
@@ -662,6 +672,7 @@ export const App: React.FC = () => {
             skillIds: enabledSkillIds,
             provider: aiConfig?.provider,
             model: aiConfig?.model,
+            webSearch: webSearchEnabled,
           }),
         });
 
@@ -679,7 +690,15 @@ export const App: React.FC = () => {
           for (const line of lines) {
             if (!line.trim()) continue;
             const ev = JSON.parse(line);
-            if (ev.type === 'delta' && ev.text) {
+            if (ev.type === 'status' && ev.phase) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, phase: ev.phase } : m))
+              );
+            } else if (ev.type === 'sources' && Array.isArray(ev.sources)) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, sources: ev.sources } : m))
+              );
+            } else if (ev.type === 'delta' && ev.text) {
               setMessages((prev) =>
                 prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + ev.text } : m))
               );
@@ -700,7 +719,7 @@ export const App: React.FC = () => {
         streamAbortRef.current = null;
       }
     },
-    [isStreaming, enabledSkillIds, messages, activeProvider, selection, aiConfig]
+    [isStreaming, enabledSkillIds, messages, activeProvider, selection, aiConfig, webSearchEnabled]
   );
 
   const handleTriggerAiPrompt = useCallback(
@@ -1359,6 +1378,8 @@ export const App: React.FC = () => {
             bibKeys={bibKeys}
             messages={messages}
             isStreaming={isStreaming}
+            webSearchEnabled={webSearchEnabled}
+            onToggleWebSearch={() => setWebSearchEnabled((v) => !v)}
             onToggleSkill={handleToggleSkill}
             onModelChange={handleModelChange}
             onOpenSkillsModal={() => setSkillsModalOpen(true)}
