@@ -388,8 +388,8 @@ export function buildSystemPrompt(activeSkills, { isDirectNoTools = false, webSe
 
   const toolNotice = isDirectNoTools
     ? webSearch
-      ? '\nIMPORTANT: Do NOT edit local files on disk (return `latex-patch` blocks so the user can review and apply diffs inside Folio). You MAY use your web search / URL reading tools to look up recent papers, facts, DOIs, or documentation on the internet whenever helpful.\n'
-      : '\nIMPORTANT: Do NOT call any tools, browse the web, or modify files on disk. Everything you need is provided in this prompt. Reply directly with concise Markdown and `latex-patch` blocks so the user can review and apply them with one click inside Folio.\n'
+      ? '\nIMPORTANT EXECUTION RULES:\n- The full LaTeX document and pre-fetched live web/arXiv/OpenAlex sources are already provided below.\n- NEVER call file, terminal, browser, or subagent tools (no read_file, edit_file, write_file, run_command, invoke_subagent). Return `latex-patch` blocks in your text response so the user can review and apply diffs inside Folio.\n- If you need additional live facts, citations, or DOIs beyond the retrieved sources below, you may call `search_web` (at most 2 focused queries) and then immediately write your final response.\n'
+      : '\nIMPORTANT EXECUTION RULES:\n- Do NOT call any tools, browse the web, or modify files on disk. Everything you need is provided in this prompt.\n- Reply directly in text with concise Markdown and `latex-patch` blocks so the user can review and apply diffs with one click inside Folio.\n'
     : '';
 
   return `You are Folio, an academic LaTeX co-author embedded inside a real-time local LaTeX studio.${toolNotice}
@@ -512,6 +512,7 @@ export async function streamAgentResponse({
   overrideModel,
   signal,
   onDelta,
+  onStatus,
 }) {
   const cfg = loadAgentConfig();
   const provider = overrideProvider || cfg.provider;
@@ -541,6 +542,7 @@ export async function streamAgentResponse({
       history,
       signal,
       onDelta,
+      onStatus,
     });
   }
 
@@ -650,9 +652,18 @@ function formatHistoryPrefix(history) {
 
 /**
  * Direct live execution through the documented Antigravity local ConversationService.
- * Streams completed planner response from transcript_full.jsonl and deletes the temporary helper conversation.
+ * Safely waits for RUN_STATE_RUNNING -> RUN_STATE_IDLE, handles async transcript flushing,
+ * surfaces live tool progress & real error steps, and cleans up the helper conversation.
  */
-async function streamAntigravityLive({ model, systemPrompt, userMessage, history, signal, onDelta }) {
+async function streamAntigravityLive({
+  model,
+  systemPrompt,
+  userMessage,
+  history,
+  signal,
+  onDelta,
+  onStatus,
+}) {
   const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
   const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
   const appDataDir =
@@ -665,6 +676,7 @@ async function streamAntigravityLive({ model, systemPrompt, userMessage, history
   };
 
   const fullPrompt = `${systemPrompt}\n\n---\n\n${formatHistoryPrefix(history)}${userMessage}`;
+  const startMs = Date.now();
 
   const createRes = await fetch(`http://${addr}/product.v1.ConversationService/CreateConversation`, {
     method: 'POST',
@@ -706,39 +718,84 @@ async function streamAntigravityLive({ model, systemPrompt, userMessage, history
     const fullTranscriptPath = path.join(logsDir, 'transcript_full.jsonl');
     const compactTranscriptPath = path.join(logsDir, 'transcript.jsonl');
 
-    const readLatestAssistantText = () => {
-      const target = fs.existsSync(fullTranscriptPath)
-        ? fullTranscriptPath
-        : fs.existsSync(compactTranscriptPath)
-          ? compactTranscriptPath
-          : null;
-      if (!target) return '';
-      const raw = fs.readFileSync(target, 'utf8');
+    const parseTranscriptFile = (filePath) => {
+      if (!fs.existsSync(filePath)) return { text: '', errorMsg: '', lastTool: '', stepCount: 0 };
+      const raw = fs.readFileSync(filePath, 'utf8');
       const parts = [];
+      let errorMsg = '';
+      let lastTool = '';
+      let stepCount = 0;
+
       for (const line of raw.split(/\r?\n/)) {
         if (!line.trim()) continue;
         try {
           const entry = JSON.parse(line);
-          if (entry.type === 'PLANNER_RESPONSE' && typeof entry.content === 'string' && entry.content.trim()) {
-            parts.push(entry.content);
+          stepCount++;
+          const type = String(entry.type || '');
+          const content =
+            typeof entry.content === 'string'
+              ? entry.content
+              : typeof entry.text === 'string'
+                ? entry.text
+                : '';
+
+          if (type === 'PLANNER_RESPONSE') {
+            if (content.trim()) {
+              parts.push(content);
+            }
+            if (Array.isArray(entry.tool_calls) && entry.tool_calls.length > 0) {
+              const tc = entry.tool_calls[entry.tool_calls.length - 1];
+              if (tc?.name === 'search_web' && tc?.args?.query) {
+                lastTool = `Searching web: "${String(tc.args.query).slice(0, 60)}"…`;
+              } else if (tc?.name) {
+                lastTool = `Running ${tc.name}…`;
+              }
+            }
+          } else if (type === 'ERROR_MESSAGE' || type === 'ERROR' || entry.error) {
+            const detail = content || (typeof entry.error === 'string' ? entry.error : JSON.stringify(entry.error));
+            if (detail) errorMsg = detail;
           }
         } catch {
-          // ignore partial line while writing
+          // ignore partial line mid-write
         }
       }
-      return parts.join('\n\n');
+
+      return { text: parts.join('\n\n'), errorMsg, lastTool, stepCount };
+    };
+
+    const readTranscriptState = () => {
+      const full = parseTranscriptFile(fullTranscriptPath);
+      const compact = parseTranscriptFile(compactTranscriptPath);
+      // Prefer whichever file currently has longer assistant text (handles async flush between full & compact)
+      const bestText = full.text.length >= compact.text.length ? full.text : compact.text;
+      return {
+        text: bestText,
+        errorMsg: full.errorMsg || compact.errorMsg,
+        lastTool: full.lastTool || compact.lastTool,
+        stepCount: Math.max(full.stepCount, compact.stepCount),
+      };
     };
 
     let emittedLen = 0;
-    const deadline = Date.now() + 120_000;
+    let lastStatusText = '';
+    let sawRunning = created?.conversation?.state?.runState === 'RUN_STATE_RUNNING';
+    let timedOut = false;
+    const deadline = Date.now() + 300_000; // 5 minutes for deep models + web search
+
+    // Wait briefly before first poll so Antigravity finishes queuing the initial prompt
+    await new Promise((r) => setTimeout(r, 600));
 
     while (Date.now() < deadline) {
       if (signal?.aborted) break;
 
-      const textNow = readLatestAssistantText();
-      if (textNow.length > emittedLen) {
-        onDelta(textNow.slice(emittedLen));
-        emittedLen = textNow.length;
+      const st = readTranscriptState();
+      if (st.text.length > emittedLen) {
+        onDelta(st.text.slice(emittedLen));
+        emittedLen = st.text.length;
+      }
+      if (st.lastTool && st.lastTool !== lastStatusText && emittedLen === 0) {
+        lastStatusText = st.lastTool;
+        onStatus?.(st.lastTool);
       }
 
       const pollRes = await fetch(`http://${addr}/product.v1.ConversationService/GetConversation`, {
@@ -751,22 +808,58 @@ async function streamAntigravityLive({ model, systemPrompt, userMessage, history
       if (pollRes.ok) {
         const pollData = await pollRes.json();
         const runState = pollData?.conversation?.state?.runState || pollData?.state?.runState;
-        if (runState === 'RUN_STATE_IDLE') {
-          // Final flush after idle
-          const finalText = readLatestAssistantText();
-          if (finalText.length > emittedLen) {
-            onDelta(finalText.slice(emittedLen));
-            emittedLen = finalText.length;
+
+        if (runState === 'RUN_STATE_RUNNING') {
+          sawRunning = true;
+        } else if (runState === 'RUN_STATE_IDLE') {
+          const elapsed = Date.now() - startMs;
+          // Guard against premature IDLE before the conversation actually starts running
+          if (!sawRunning && emittedLen === 0 && st.stepCount <= 1 && elapsed < 8000) {
+            await new Promise((r) => setTimeout(r, 450));
+            continue;
+          }
+
+          // Wait up to 3.2s for final transcript flush to hit disk if nothing emitted yet
+          let finalState = readTranscriptState();
+          for (let retry = 0; retry < 8 && finalState.text.length <= emittedLen && !finalState.errorMsg; retry++) {
+            await new Promise((r) => setTimeout(r, 400));
+            finalState = readTranscriptState();
+          }
+
+          if (finalState.text.length > emittedLen) {
+            onDelta(finalState.text.slice(emittedLen));
+            emittedLen = finalState.text.length;
+          }
+
+          if (emittedLen === 0 && finalState.errorMsg) {
+            console.error(`[Folio AI] Antigravity error step (${model}, ${cid}): ${finalState.errorMsg}`);
+            throw new Error(`Antigravity (${model}): ${finalState.errorMsg}`);
           }
           break;
         }
       }
 
-      await new Promise((r) => setTimeout(r, 450));
+      await new Promise((r) => setTimeout(r, 500));
+    }
+
+    if (Date.now() >= deadline && emittedLen === 0) {
+      timedOut = true;
     }
 
     if (emittedLen === 0 && !signal?.aborted) {
-      throw new Error('Antigravity finished without returning text output.');
+      const finalDiag = readTranscriptState();
+      console.error(
+        `[Folio AI] Empty response: model=${model} cid=${cid} elapsed=${Date.now() - startMs}ms sawRunning=${sawRunning} steps=${finalDiag.stepCount} err=${finalDiag.errorMsg || 'none'}`
+      );
+      if (timedOut) {
+        throw new Error(`Antigravity (${model}) timed out after 5 minutes. Try a faster model like Gemini 3.8 Flash or Gemini 4 Neon (Medium).`);
+      }
+      if (finalDiag.errorMsg) {
+        throw new Error(`Antigravity (${model}): ${finalDiag.errorMsg}`);
+      }
+      throw new Error(
+        `Antigravity (${model}) finished without returning text output (steps=${finalDiag.stepCount}, ${((Date.now() - startMs) / 1000).toFixed(1)}s). Try switching models (e.g. Gemini 4 Neon Medium or Gemini 3.8 Flash) or check your Antigravity quota.`
+      );
     }
   } finally {
     await cleanup();

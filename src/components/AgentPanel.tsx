@@ -334,9 +334,11 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                   </div>
                 ) : !cleanProse && patches.length === 0 && isStreaming ? (
                   <div className="agent-msg-body" style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                    {msg.phase === 'searching'
-                      ? 'Searching web & arXiv / OpenAlex…'
-                      : `Thinking with ${currentModelLabel}…`}
+                    {msg.statusDetail
+                      ? msg.statusDetail
+                      : msg.phase === 'searching'
+                        ? 'Searching web & arXiv / OpenAlex…'
+                        : `Thinking with ${currentModelLabel}…`}
                   </div>
                 ) : (
                   <>

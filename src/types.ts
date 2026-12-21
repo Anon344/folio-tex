@@ -137,5 +137,6 @@ export interface AgentMessage {
   skills?: string[];
   sources?: WebSource[];
   phase?: 'searching' | 'thinking';
+  statusDetail?: string;
   error?: string;
 }

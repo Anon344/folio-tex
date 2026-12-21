@@ -692,7 +692,11 @@ export const App: React.FC = () => {
             const ev = JSON.parse(line);
             if (ev.type === 'status' && ev.phase) {
               setMessages((prev) =>
-                prev.map((m) => (m.id === assistantId ? { ...m, phase: ev.phase } : m))
+                prev.map((m) =>
+                  m.id === assistantId
+                    ? { ...m, phase: ev.phase, statusDetail: ev.detail ?? m.statusDetail }
+                    : m
+                )
               );
             } else if (ev.type === 'sources' && Array.isArray(ev.sources)) {
               setMessages((prev) =>

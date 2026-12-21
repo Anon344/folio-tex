@@ -881,20 +881,23 @@ export function startServer(options = {}) {
       }
     };
 
+    // Keep long-running reasoning/search streams alive across HTTP idle timers
+    const heartbeat = setInterval(() => writeEvent({ type: 'ping' }), 8000);
+
     try {
       const allSkills = listSkills(workspaceDir);
       const activeSkills = allSkills.filter((s) => skillIds.includes(s.id));
 
       let webContext = '';
       if (webSearch) {
-        writeEvent({ type: 'status', phase: 'searching' });
+        writeEvent({ type: 'status', phase: 'searching', detail: 'Searching web & arXiv / OpenAlex…' });
         const web = await gatherWebContext(prompt);
         webContext = web.contextMarkdown;
         if (web.sources.length > 0) {
           writeEvent({ type: 'sources', sources: web.sources });
         }
       }
-      writeEvent({ type: 'status', phase: 'thinking' });
+      writeEvent({ type: 'status', phase: 'thinking', detail: '' });
 
       await streamAgentResponse({
         prompt,
@@ -911,6 +914,7 @@ export function startServer(options = {}) {
         overrideProvider: provider,
         overrideModel: model,
         signal: ac.signal,
+        onStatus: (detail) => writeEvent({ type: 'status', phase: 'thinking', detail }),
         onDelta: (text) => writeEvent({ type: 'delta', text }),
       });
 
@@ -918,6 +922,7 @@ export function startServer(options = {}) {
     } catch (err) {
       writeEvent({ type: 'error', message: err instanceof Error ? err.message : String(err) });
     } finally {
+      clearInterval(heartbeat);
       if (!res.writableEnded) res.end();
     }
   });
