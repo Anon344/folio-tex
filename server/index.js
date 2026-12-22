@@ -993,6 +993,15 @@ export function startServer(options = {}) {
     }
   });
 
+  // Ensure all /api/* errors (including PayloadTooLargeError) return JSON instead of HTML
+  app.use('/api', (err, _req, res, _next) => {
+    const status = Number(err?.status || err?.statusCode || 500);
+    const message = err?.message || 'Internal server error';
+    if (!res.headersSent) {
+      res.status(status).json({ error: message });
+    }
+  });
+
   // Serve built frontend (allow dotfile parent dirs like ~/.gemini)
   if (fs.existsSync(DIST_DIR)) {
     app.use(express.static(DIST_DIR, { dotfiles: 'allow' }));

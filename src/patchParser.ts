@@ -83,10 +83,16 @@ export function computeSimpleDiff(search: string, replace: string): DiffLine[] {
 
 /**
  * Apply a patch cleanly to document text (exact match, with CRLF-normalized fallback).
+ * Uses indexOf + slice instead of String.prototype.replace so LaTeX `$'` / `$&` / `$$`
+ * sequences in math mode are ALWAYS inserted literally and never expand!
  */
 export function applyLatexPatch(doc: string, patch: LatexPatch): { nextDoc: string; ok: boolean } {
-  if (doc.includes(patch.search)) {
-    return { nextDoc: doc.replace(patch.search, patch.replace), ok: true };
+  const exactIdx = doc.indexOf(patch.search);
+  if (exactIdx !== -1) {
+    return {
+      nextDoc: doc.slice(0, exactIdx) + patch.replace + doc.slice(exactIdx + patch.search.length),
+      ok: true,
+    };
   }
 
   // Try trimmed-trailing-whitespace match per line

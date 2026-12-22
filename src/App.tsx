@@ -636,7 +636,10 @@ export const App: React.FC = () => {
         skills: enabledSkillIds,
       };
       const assistantId = `a-${Date.now() + 1}`;
-      const historySnapshot = messages.slice(-6).map((m) => ({ role: m.role, content: m.content }));
+      const historySnapshot = messages.slice(-6).map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, 12000),
+      }));
 
       setMessages((prev) => [
         ...prev,
@@ -659,6 +662,11 @@ export const App: React.FC = () => {
       setIsStreaming(true);
 
       try {
+        const docPayload =
+          latestContentRef.current.length > 250000
+            ? latestContentRef.current.slice(0, 250000) + '\n% [truncated for AI context]'
+            : latestContentRef.current;
+
         const res = await fetch('/api/agent/stream', {
           method: 'POST',
           signal: ac.signal,
@@ -667,7 +675,7 @@ export const App: React.FC = () => {
             prompt,
             history: historySnapshot,
             filePath: activeFileRef.current,
-            content: latestContentRef.current,
+            content: docPayload,
             selection,
             skillIds: enabledSkillIds,
             provider: aiConfig?.provider,
@@ -675,6 +683,18 @@ export const App: React.FC = () => {
             webSearch: webSearchEnabled,
           }),
         });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          let errMsg = `Server error (${res.status})`;
+          try {
+            const parsed = JSON.parse(errText);
+            if (parsed?.error) errMsg = parsed.error;
+          } catch {
+            if (errText.trim()) errMsg = errText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+          }
+          throw new Error(errMsg);
+        }
 
         if (!res.body) throw new Error('Empty stream response');
         const reader = res.body.getReader();
@@ -689,7 +709,19 @@ export const App: React.FC = () => {
           buffer = lines.pop() || '';
           for (const line of lines) {
             if (!line.trim()) continue;
-            const ev = JSON.parse(line);
+            let ev: {
+              type?: string;
+              phase?: 'searching' | 'thinking';
+              detail?: string;
+              sources?: AgentMessage['sources'];
+              text?: string;
+              message?: string;
+            };
+            try {
+              ev = JSON.parse(line);
+            } catch {
+              continue;
+            }
             if (ev.type === 'status' && ev.phase) {
               setMessages((prev) =>
                 prev.map((m) =>
